@@ -716,6 +716,7 @@ async function syncStore(){
 }
 /* ===== PHIÊN BẢN — mỗi lần sửa tool thì thêm 1 dòng lên đầu ===== */
 const VERSIONS=[
+  ['4.26','01/12/2026',['Thông tin khóa: nhập ngày khai giảng → tự điền ngày bế giảng (mặc định 10 ngày, tính cả 2 đầu, vd 24/11 → 03/12); thời gian đào tạo tự đếm từ khai giảng đến bế giảng; nhập ngày sát hạch → tự điền ngày ký BC2 (lùi 10 ngày, vd 21/12 → 11/12). Sửa tay lại ngày bế giảng / ngày ký vẫn được; khóa cũ không tự đổi khi chưa sửa ngày']],
   ['4.25','27/11/2026',['Mục mới “Bộ nhớ” (Thiết lập): đo thật dung lượng tool đang dùng ở bộ nhớ chính (~5 MB) và kho dự phòng, chia 3 mức — Phải giữ (học viên, nhật ký thay đổi, XML, GPLX, xác nhận CCCD, form đang dùng, kho hồ sơ chưa có trên Drive, danh sách thi chưa thi), Có thể dọn (bản hoàn tác cũ, danh sách thi đã thi quá 30 ngày, XML số báo danh đã thi xong, bản trong máy của file kho hồ sơ đã có trên Drive, form cũ, nhật ký lỗi), Rác (file mồ côi trong kho)',
     'Dọn an toàn: tải sao lưu trước, so “dấu vân tay” dữ liệu quan trọng trước / sau — lệch là tự khôi phục nguyên trạng và không xóa gì trong kho; khớp mới lưu và xóa file']],
   ['4.24','26/11/2026',['Nạp dữ liệu: nhận file XML kỳ sát hạch (vd 52_52507_5250762017.xml) là “XML cho Số báo danh” — tự gắn vào khóa thi (danh sách SBD) trùng số CMT, chỉ để đối chiếu, không sửa danh sách',
@@ -3921,12 +3922,28 @@ function printSBD(ex){
     ${ptab(['SBD','Họ và tên','Số CMT','Ngày tháng Sinh','Hạng','Nội dung sát hạch','Hạng GPLX đã có','Số thăm SH lý thuyết','Thí sinh ký','Ghi chú'],
       ex.rows.map(r=>({v:[String(r.sbd),r.ten,r.cmt,r.ns,r.hang,r.nd,gplxHang(r)||'','','','']})),['n','t','m','m','m','','m','','',''],[10.29,50.14,17.71,13.86,12.43,20.57,16.57,16,17,12.14])}`);
 }
+/* ===== Tự điền ngày (Thông tin khóa) — chỉ chạy khi BẠN sửa ô ngày; sửa tay lại sau vẫn được =====
+   Khai giảng → bế giảng = khai giảng + 10 ngày tính cả 2 đầu (vd 24/11 → 03/12) · thời gian đào tạo = số ngày từ khai giảng đến bế giảng (tính cả 2 đầu)
+   Ngày sát hạch → ngày ký BC2 = lùi 10 ngày (vd 21/12 → 11/12) */
+const CFG_BG_DAYS=10, CFG_KY_LUI=10;
+const cfgAdd=(iso,n)=>{ const d=isoDate(iso); if(!d||isNaN(d)) return ''; d.setDate(d.getDate()+n); return isoOf(d); };
+function cfgDays(c){ const a=isoDate(c.khaiGiang), b=isoDate(c.beGiang); if(!a||!b||isNaN(a)||isNaN(b)) return 0; const n=Math.round((b-a)/864e5)+1; return n>0?n:0; }
+function cfgAutoDates(c,k){
+  const msg=[];
+  if(k==='khaiGiang'&&c.khaiGiang){ c.beGiang=cfgAdd(c.khaiGiang,CFG_BG_DAYS-1); msg.push(`bế giảng ${isoToVN(c.beGiang)}`); }
+  if((k==='khaiGiang'||k==='beGiang')&&cfgDays(c)){ c.thoiGian=cfgDays(c); msg.push(`thời gian đào tạo ${c.thoiGian} ngày`); }
+  if(k==='ngaySH'&&c.ngaySH){ c.ngayKy=cfgAdd(c.ngaySH,-CFG_KY_LUI); msg.push(`ngày ký BC2 ${isoToVN(c.ngayKy)}`); }
+  if(msg.length) toast('Đã tự điền: '+msg.join(' · ')+' — sửa tay lại nếu khác.',5000);
+}
+function cfgTG(c,l){ const n=cfgDays(c), off=n&&+c.thoiGian!==n;
+  return `<label>${l}<input type="number" data-k="thoiGian" value="${esc(c.thoiGian)}" ${n&&!off?'readonly title="Tự tính từ khai giảng đến bế giảng (tính cả 2 đầu)" style="background:var(--line2)"':''}>
+    <span class="muted" style="font-size:12px">${n?(off?`<b style="color:var(--amber)">Theo ngày là ${n} ngày</b> <button class="btn sm" id="tgSync" type="button">Cập nhật = ${n}</button>`:'tự tính từ khai giảng – bế giảng'):'nhập khai giảng và bế giảng để tự tính'}</span></label>`; }
 function vCfg(v,c){
   const F=[['ten','Tên khóa (tên sheet BC2)','text'],['soKhoa','Số khóa (dòng “Hạng A1 khóa …”)','text'],['maKhoa','Mã khóa BC1 (vd 52017K260016)','text'],['maBC2','Mã khóa trong tên file BC2','text'],
     ['thoiGian','Thời gian đào tạo (ngày)','number'],['khaiGiang','Khai giảng','date'],['beGiang','Bế giảng','date'],['ngaySH','Ngày sát hạch (kiểm tra tuổi)','date'],
     ['ngayKy','Ngày ký BC2','date'],['noiKy','Nơi ký','text'],['vanBan','Văn bản số (BC1)','text'],['giamDoc','Giám đốc ký','text'],['dv1','Đơn vị dòng 1','text'],['dv2','Đơn vị dòng 2','text']];
   v.innerHTML=`<div class="card"><h2>Thông tin khóa ${esc(c.ten)}</h2><div class="grid">
-   ${F.map(([k,l,t])=>`<label>${l}<input type="${t}" data-k="${k}" value="${esc(c[k])}"></label>`).join('')}
+   ${F.map(([k,l,t])=>k==='thoiGian'?cfgTG(c,l):`<label>${l}<input type="${t}" data-k="${k}" value="${esc(c[k])}"></label>`).join('')}
    <label>Sắp xếp danh sách<select data-k="sortMode"><option value="ten" ${c.sortMode==='ten'?'selected':''}>Bảng chữ cái tiếng Việt (Tên → Họ → Đệm)</option><option value="nhap" ${c.sortMode==='nhap'?'selected':''}>Giữ thứ tự nạp</option></select></label>
    <label>Quy tắc chữ cái khi sắp xếp<select data-k="sortRule">${Object.entries(SORT_RULES).map(([k,t])=>`<option value="${k}" ${sortRuleOf(c)===k?'selected':''}>${t}</option>`).join('')}</select></label>
    </div><div class="row" style="margin-top:14px"><button class="btn loai" id="delCourse">Xóa khóa này</button></div></div>
@@ -3934,7 +3951,9 @@ function vCfg(v,c){
   bindAudit(c);
   v.querySelectorAll('[data-k]').forEach(i=>i.onchange=()=>{
     if(i.dataset.k==='sortRule'&&c.lastBC1&&!confirm(`Khóa ${c.ten} đã xuất BC1 lúc ${new Date(c.lastBC1).toLocaleString('vi-VN')}.\nĐổi quy tắc sắp xếp sẽ làm thứ tự BC1/BC2 khác với BC1 đã nộp.\nVẫn đổi?`)){ i.value=c.sortRule; return; }
-    c[i.dataset.k]= i.type==='number'?+i.value:i.value; if(i.dataset.k==='sortRule'){ c.sortRuleSet=true; KEYCACHE.clear(); } save(); render(); });
+    c[i.dataset.k]= i.type==='number'?+i.value:i.value; if(i.dataset.k==='sortRule'){ c.sortRuleSet=true; KEYCACHE.clear(); }
+    cfgAutoDates(c,i.dataset.k); save(); render(); });
+  const tg=$('#tgSync'); if(tg) tg.onclick=()=>{ const n=cfgDays(c); if(n){ c.thoiGian=n; save(); render(); } };
   $('#delCourse').onclick=()=>{ if(Object.keys(DB.courses).length<2){alert('Phải còn ít nhất 1 khóa.');return;} if(confirm('Xóa hẳn khóa '+c.ten+' và toàn bộ dữ liệu?\n(Tool tự lưu một bản trước khi xóa — hoàn tác được ở mục Nạp dữ liệu)')){ snapshot('Xóa khóa '+c.ten); delete DB.courses[c.id]; DB.cur=Object.keys(DB.courses)[0]; save(); render(); } };
 }
 
