@@ -716,6 +716,8 @@ async function syncStore(){
 }
 /* ===== PHIÊN BẢN — mỗi lần sửa tool thì thêm 1 dòng lên đầu ===== */
 const VERSIONS=[
+  ['4.27','17/12/2026',['Báo cáo 2: nút “Tổng hợp nội dung thi” — xuất “Danh sách <khóa>_TONG_HOP_NOI_DUNG_THI.xlsx” đúng mẫu: gộp thi mới → thi lại → khóa ghép (STT mỗi phần từ 1), Ghi chú như BC2, cột “số” = mã nội dung sát hạch (SH lần đầu 1 · SH lần đầu(H) 8 · SH lại L 2 · SH lại L+H 3 · SH lại H 7) + BẢNG QUY ĐỊNH; chỉ xuất khi đã xuất BC2 và dữ liệu chưa đổi từ lúc đó; tính mã 2 cách và đọc lại file so từng ô',
+    'Sửa XML PC-08 → phần 2: thêm nút chọn nhanh “Tổng hợp nội dung thi” (lấy thẳng từ tool, có cột Số)']],
   ['4.26','01/12/2026',['Thông tin khóa: nhập ngày khai giảng → tự điền ngày bế giảng (mặc định 10 ngày, tính cả 2 đầu, vd 24/11 → 03/12); thời gian đào tạo tự đếm từ khai giảng đến bế giảng; nhập ngày sát hạch → tự điền ngày ký BC2 (lùi 10 ngày, vd 21/12 → 11/12). Sửa tay lại ngày bế giảng / ngày ký vẫn được; khóa cũ không tự đổi khi chưa sửa ngày']],
   ['4.25','27/11/2026',['Mục mới “Bộ nhớ” (Thiết lập): đo thật dung lượng tool đang dùng ở bộ nhớ chính (~5 MB) và kho dự phòng, chia 3 mức — Phải giữ (học viên, nhật ký thay đổi, XML, GPLX, xác nhận CCCD, form đang dùng, kho hồ sơ chưa có trên Drive, danh sách thi chưa thi), Có thể dọn (bản hoàn tác cũ, danh sách thi đã thi quá 30 ngày, XML số báo danh đã thi xong, bản trong máy của file kho hồ sơ đã có trên Drive, form cũ, nhật ký lỗi), Rác (file mồ côi trong kho)',
     'Dọn an toàn: tải sao lưu trước, so “dấu vân tay” dữ liệu quan trọng trước / sau — lệch là tự khôi phục nguyên trạng và không xóa gì trong kho; khớp mới lưu và xóa file']],
@@ -2536,7 +2538,8 @@ function ndshLists(c){
   const tl=tlList(false).map(s=>row(s, s.gcTL?GC_OUT[s.gcTL]:'SH lại'));
   const moi=c.students.filter(s=>s.loai==='moi'&&!s.biLoai).map(s=>row(s, bc2GC(s)==='SH lần đầu(H)'?'SH lần đầu(H)':'SH lần đầu L+H'));
   const g=gList(false,c).map(s=>row(s, bc2GC(s)==='SH lần đầu(H)'?'SH lần đầu(H)':'SH lần đầu L+H'));
-  return {tl:{ten:'Thi lại',short:'TL',rows:tl}, moi:{ten:'Học mới (lần đầu)',short:'Moi',rows:moi}, g:{ten:'Khóa ghép '+(gName(c)||''),short:'G',rows:g}};
+  const th=thRows(c).filter(r=>r.so).map(r=>({cccd:r.s.cccd, ten:r.s.ten, ns:r.s.ns||'', nd:TH_NDSH[r.so], so:r.so}));
+  return {th:{ten:'Tổng hợp nội dung thi (mới + thi lại'+(gList(false,c).length?' + ghép':'')+')',short:'TONG_HOP',rows:th}, tl:{ten:'Thi lại',short:'TL',rows:tl}, moi:{ten:'Học mới (lần đầu)',short:'Moi',rows:moi}, g:{ten:'Khóa ghép '+(gName(c)||''),short:'G',rows:g}};
 }
 function ndshSend(){ if(!NDSH_FR||!NDSH_READY||!NDSH_FR.contentWindow) return; const c=C(); try{ NDSH_FR.contentWindow.postMessage({type:'ndsh-ds', course:c.ten, parts:ndshLists(c)},'*'); }catch(e){} }
 window.addEventListener('message',e=>{ if(NDSH_FR&&e.source===NDSH_FR.contentWindow&&e.data&&e.data.type==='ndsh-ready'){ NDSH_READY=true; ndshSend(); } });
@@ -3084,6 +3087,7 @@ function vBC2(v,c){
     <span>Sheet lần đầu lấy tự động từ BC1 (đã trừ <b>${c.students.filter(s=>s.loai==='moi'&&s.biLoai).length}</b> người bị loại).</span><span style="flex:1"></span>
     <label class="muted"><input type="checkbox" id="inPT" ${c.inPhuTrach?'checked':''}> Ghi người phụ trách ở cột O</label>
     <button class="btn acc" id="xBC2">${ic('download')}Xuất Báo cáo 2</button>
+    <button class="btn" id="xTH" title="Danh sách ${esc(c.ten)}_TONG_HOP_NOI_DUNG_THI.xlsx — gộp thi mới, thi lại, khóa ghép + cột “số” mã nội dung sát hạch. Xuất được sau khi xuất Báo cáo 2.">${ic('download')}Tổng hợp nội dung thi${thProblems(c).length?' <span style="opacity:.7">(sau khi xuất BC2)</span>':''}</button>
     <button class="btn" id="xDSSH" title="Danh sách thí sinh dự sát hạch (mẫu không có tiêu đề công ty) — 2 sheet: lần đầu và -TL, cùng thứ tự với Báo cáo 2">${ic('download')}Xuất DS thí sinh dự sát hạch</button>
     <button class="btn acc" id="xPC08" title="Xuất BC2 tách file riêng (lần đầu, thi lại${gList(false,c).length?', khóa ghép':''}) theo tên file PC-08 yêu cầu">${ic('download')}Xuất ${gList(false,c).length?3:2} file cho PC-08</button>
     <button class="btn" id="xBCDN" title="Báo cáo đề nghị tổ chức sát hạch (Word) — theo mẫu 001_BC_ĐN_TC_SH">${ic('file')}Xuất BC đề nghị tổ chức SH (Word)</button>
@@ -3105,7 +3109,7 @@ function vBC2(v,c){
   $('#f2').value=Q.f2;
   bindList('q2','f2','bc2','f2');
   $('#inPT').onchange=e=>{c.inPhuTrach=e.target.checked;save();};
-  $('#xBC2').onclick=exportBC2; $('#xDSSH').onclick=exportDSSH; $('#pBC2').onclick=printBC2; $('#xPC08').onclick=exportPC08; $('#xBCDN').onclick=askBCDN; $('#xTCVP').onclick=exportTCVP; $('#pDSSH').onclick=printDSSH;
+  $('#xBC2').onclick=exportBC2; $('#xTH').onclick=exportTongHop; $('#xDSSH').onclick=exportDSSH; $('#pBC2').onclick=printBC2; $('#xPC08').onclick=exportPC08; $('#xBCDN').onclick=askBCDN; $('#xTCVP').onclick=exportTCVP; $('#pDSSH').onclick=printDSSH;
   v.querySelectorAll('select[data-gc]').forEach(sel=>{
     sel.onchange=()=>{ const st=find(sel.dataset.gc); st.gcTL=sel.value; st.gcSrc='tay'; sel.classList.toggle('empty',!sel.value); save(); refreshBadges(); };
     sel.onkeydown=e=>{ const k=e.key.toUpperCase(); const m={L:'L',H:'H',B:'L+H'}[k]; if(m){ e.preventDefault(); sel.value=m; sel.onchange();
@@ -4613,7 +4617,7 @@ async function exportBC2(){
     if(gg.length) plans.push({src:0,name:gName(c),S:gScal(c,gg.length),rows:gg.map(bc2RowB)});
     const r=await formRun(F,'bc2',plans); if(!r) return;
     c.lastBC2=new Date().toISOString(); save();
-    await download(r.wb,fname,back=>common(verifyForm(back,r))); return; }
+    if(await download(r.wb,fname,back=>common(verifyForm(back,r)))){ c.bc2Sig=thSig(c); save(); } return; }
   const wb=new ExcelJS.Workbook(); wb.creator='So Sat Hach A1';
   if(moi.length) bc2Sheet(wb,c.ten,bc2Scal(c,moi.length),moi.map(bc2RowB),false);
   if(tl.length) bc2Sheet(wb,c.ten+'-TL',bc2Scal(c,tl.length),tl.map(bc2RowB),true);
@@ -4621,13 +4625,85 @@ async function exportBC2(){
   c.lastBC2=new Date().toISOString(); save();
   const row2=(s,i)=>[i+1,s.ten,s.ns,s.cccd,s.dc,s.sk||'x',s.hangHS||s.hangG||'','','','',bc2GC(s)];
   let lastBuf=null;
-  await download(wb,fname, back=>{
+  const okBC2=await download(wb,fname, back=>{
     const P=[]; const cols=['A','B','C','D','E','F','G','H','I','J','K'];
     if(moi.length){ const w=back.getWorksheet(c.ten.slice(0,31)); if(!w) P.push('Thiếu sheet '+c.ten); else P.push(...verifyRows(w,12,moi.map(row2),cols,'BC2 '+c.ten)); }
     if(tl.length){ const w=back.getWorksheet((c.ten+'-TL').slice(0,31)); if(!w) P.push('Thiếu sheet '+c.ten+'-TL'); else P.push(...verifyRows(w,12,tl.map(row2),cols,'BC2 '+c.ten+'-TL')); }
     if(gg.length){ const gn=gName(c), w=back.getWorksheet(gn.slice(0,31)); if(!w) P.push('Thiếu sheet khóa ghép '+gn); else { P.push(...verifyRows(w,12,gg.map(row2),cols,'BC2 '+gn)); P.push(...gHeadCheck(w,c)); } }
     const nl=countLines(lastBuf); wb.worksheets.forEach((w,i)=>{ if((nl[i+1]||0)!==w._lines.length) P.push(`Sheet ${w.name}: thiếu đường gạch dưới tiêu đề (${nl[i+1]||0}/${w._lines.length})`); });
     return common(P); }, buf=>{ lastBuf=addLines(buf, wb.worksheets.map((w,i)=>({idx:i+1, lines:w._lines}))); return lastBuf; });
+  if(okBC2){ c.bc2Sig=thSig(c); save(); render(); }
+}
+/* ===== BẢNG TỔNG HỢP NỘI DUNG THI — Danh sách <khóa>_TONG_HOP_NOI_DUNG_THI.xlsx
+   Gộp đúng các dòng của Báo cáo 2 đã xuất: thi mới → thi lại → khóa ghép (STT mỗi phần đánh lại từ 1), cột K = Ghi chú như BC2,
+   cột L “số” = mã nội dung sát hạch (dùng đối chiếu / sửa file XML PC-08). Chỉ xuất được khi đã xuất BC2 và dữ liệu chưa đổi từ lúc đó. */
+const TH_SO={'SH lần đầu':1,'SH lần đầu(H)':8,'SH lại L':2,'SH lại L+H':3,'SH lại H':7};
+const TH_BANG=[['SH lần đầu',1],['SH lần đầu(H)',8],['Sát hạch H',8],['SH lại LT',2],['SH lại L+H',3],['SH lại H',7]];   // “BẢNG QUY ĐỊNH” như file mẫu
+const TH_NDSH={1:'SH lần đầu L+H',8:'Sát hạch H',2:'SH lại L',3:'SH lại L+H',7:'SH lại H'};                          // nhãn trong bảng mã của mục Sửa XML PC-08
+/* mã tính lần 2, KHÔNG qua chữ Ghi chú — để đối chiếu chéo */
+function thSo2(s){ if(s.loai!=='tl') return String(s.hangHS||s.hangG||'').trim()?8:1; return {'L':2,'L+H':3,'H':7}[s.gcTL]||0; }
+function thParts(c){ c=c||C(); const p=[['moi','Thi mới',bc2MoiList()],['tl','Thi lại',tlList(false)]]; const g=gList(false,c); if(g.length) p.push(['g','Khóa ghép '+gName(c),g]); return p.filter(x=>x[2].length); }
+function thRows(c){ const out=[]; for(const [k,lb,L] of thParts(c)) L.forEach((s,i)=>{ const gc=bc2GC(s); out.push({k,lb,s,i,gc,so:TH_SO[gc]||0,so2:thSo2(s)}); }); return out; }
+function thSig(c){ const h=t=>{ let x=0; for(let i=0;i<t.length;i++) x=(x*31+t.charCodeAt(i))|0; return t.length+':'+x; };
+  return h(JSON.stringify(thRows(c).map(r=>[r.k,r.i,r.s.cccd,r.s.ten,r.s.ns,r.s.dc,r.s.sk||'',r.s.hangHS||r.s.hangG||'',r.gc]))); }
+function thProblems(c){ c=c||C(); const E=[], R=thRows(c);
+  if(!c.lastBC2) E.push('Chưa xuất Báo cáo 2 — bấm “Xuất Báo cáo 2” trước, rồi mới xuất bảng tổng hợp.');
+  else if(!c.bc2Sig) E.push(`Báo cáo 2 xuất lúc ${new Date(c.lastBC2).toLocaleString('vi-VN')} (bản tool cũ, chưa ghi dấu đối chiếu) — xuất lại Báo cáo 2 một lần để bảng tổng hợp khớp đúng file BC2.`);
+  else if(c.bc2Sig!==thSig(c)) E.push(`Dữ liệu đã thay đổi sau lần xuất Báo cáo 2 (${new Date(c.lastBC2).toLocaleString('vi-VN')}) — xuất lại Báo cáo 2 trước để 2 file khớp nhau.`);
+  if(!R.length) E.push('Khóa chưa có ai trong Báo cáo 2.');
+  const noGC=R.filter(r=>!r.so); if(noGC.length) E.push(`${noGC.length} người chưa có mã nội dung (vd thi lại chưa chọn L / H / L+H): `+noGC.slice(0,8).map(r=>r.s.ten).join(', '));
+  const lech=R.filter(r=>r.so&&r.so!==r.so2); if(lech.length) E.push(`${lech.length} người mã theo Ghi chú khác mã tính lại: `+lech.slice(0,8).map(r=>`${r.s.ten} (${r.gc} → ${r.so} / ${r.so2})`).join(', '));
+  const seen=new Map(); R.forEach(r=>{ seen.set(r.s.cccd,(seen.get(r.s.cccd)||0)+1); }); const d=[...seen].filter(([,n])=>n>1); if(d.length) E.push('Trùng số CCCD giữa các phần: '+d.map(x=>x[0]).join(', '));
+  if(R.some(r=>r.s.biLoai)) E.push('Có người bị loại nằm trong danh sách');
+  return E; }
+async function exportTongHop(){
+  const c=C(), E=thProblems(c);
+  if(E.length){ dialog('Chưa xuất được bảng tổng hợp nội dung thi',`<div class="note warn">${ic('alert')}<span>${E.map(esc).join('<br>')}</span></div>`,[['Đóng','pri']]); return; }
+  const R=thRows(c), parts=thParts(c), name=`Danh sách ${c.ten}_TONG_HOP_NOI_DUNG_THI.xlsx`, sn=(c.ten+'_TONG_HOP').slice(0,31);
+  const wb=new ExcelJS.Workbook(); wb.creator='So Sat Hach A1';
+  const Y=BC2_LAYOUT.moi, S=bc2Scal(c,R.length), T={horizontal:'center',vertical:'middle'};
+  const ws=wb.addWorksheet(sn,{pageSetup:{paperSize:9,orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,margins:Y.margins}});
+  Y.colw.forEach((w,i)=>ws.getColumn(i+1).width=w); [13.43,13.43,25.86,13.57].forEach((w,i)=>ws.getColumn(12+i).width=w);
+  Y.rowh.forEach((h,i)=>ws.getRow(i+1).height=h);
+  put(ws,'A1',S.DV1,TNR(12,{bold:true}),T); ws.mergeCells('A1:D1'); put(ws,'A2',S.DV2,TNR(12,{bold:true}),T); ws.mergeCells('A2:D2');
+  put(ws,'F1','CỘNG HOÀ XÃ HỘI CHỦ NGHĨA VIỆT NAM',TNR(12,{bold:true}),T); ws.mergeCells('F1:K1'); put(ws,'F2','Độc lập - Tự do - Hạnh phúc',TNR(12,{bold:true}),T); ws.mergeCells('F2:K2');
+  put(ws,'C3','DANH SÁCH THÍ SINH DỰ SÁT HẠCH',TNR(16,{bold:true}),T); ws.mergeCells('C3:F3');
+  put(ws,'C4','Cấp giấy phép lái xe hạng : A1',TNR(14),T); ws.mergeCells('C4:E4');
+  put(ws,'C5',`Khóa : Hạng A1 khóa ${S.SO_KHOA}`,TNR(14),T); ws.mergeCells('C5:E5'); ws.mergeCells('C6:E6');
+  put(ws,'F4',`Thời gian đào tạo: ${S.THOI_GIAN} ngày`,TNR(13),ALn); put(ws,'F5',`Khai giảng ngày ${S.KHAI_GIANG_CHU}`,TNR(13),ALn); put(ws,'F6',`Bế giảng ngày    ${S.BE_GIANG_CHU}`,TNR(13),ALn);
+  const H=[['A','STT'],['B','Họ và tên'],['C','Ngày tháng\nnăm sinh'],['D','CCCD'],['E','Nơi cư trú'],['F','Giấy \nchứng nhận sức khỏe\nhợp lệ'],['G','Đã có\ngiấy phép lái xe hạng '],['J','Số chứng chỉ sơ cấp, chứng chỉ đào tạo, xác nhận hoàn thành khóa đào tạo'],['K','Ghi chú']];
+  for(const [col,t] of H){ put(ws,col+'8',t,TNR(col==='J'?9:10,{bold:true}),AC); ws.mergeCells(`${col}8:${col}10`); }
+  put(ws,'H8','Thâm niên lái xe',TNR(10,{bold:true}),AC); ws.mergeCells('H8:I8');
+  put(ws,'H9','Số năm lái xe',TNR(9,{bold:true}),AC); ws.mergeCells('H9:H10'); put(ws,'I9','Thời gian lái xe \nan toàn',TNR(9,{bold:true}),AC); ws.mergeCells('I9:I10');
+  for(let r=8;r<=11;r++) for(let k=0;k<11;k++) ws.getRow(r).getCell(k+1).border=BOX;
+  for(let k=0;k<11;k++){ const cell=ws.getRow(11).getCell(k+1); cell.value=`(${k+1})`; cell.font=TNR(k<10?11:10,{italic:true}); cell.alignment=AC; }
+  const L8=ws.getCell('L8'); L8.value='số'; L8.font={name:'Calibri',size:22,bold:true}; L8.alignment=T; L8.border={left:{style:'thin'}}; ws.mergeCells('L8:L10');
+  R.forEach((r,i)=>{ const o=bc2RowB(r.s,r.i), row=ws.getRow(12+i); row.height=Y.data;
+    [o.STT,o.HO_TEN,o.NGAY_SINH,o.CCCD,o.NOI_CU_TRU,o.CNSK,o.HANG_GPLX,'','','',o.NOI_DUNG_SH].forEach((v,j)=>{ const cell=row.getCell(j+1); cell.value=v; cell.border=BOX;
+      cell.font=TNR(j===0?12:j===1?14:11); cell.alignment=(j===1||j===4)?ALn:(j===10?{horizontal:'left',vertical:'middle'}:T); if(j===3) cell.numFmt='@'; });
+    const L=row.getCell(12); L.value=r.so; L.font={name:'Calibri',size:11}; L.alignment=T; });
+  const O11=ws.getCell('O11'); O11.value='BẢNG QUY ĐỊNH'; O11.font={name:'Calibri',size:11}; O11.alignment=T; O11.border={bottom:{style:'thin'}}; ws.mergeCells('O11:P11');
+  TH_BANG.forEach(([t,n],i)=>{ const a=ws.getCell('O'+(12+i)), b=ws.getCell('P'+(12+i)); a.value=t; a.font=i<2?TNR(11):{name:'Calibri',size:11}; a.alignment=T; a.border=BOX; b.value=n; b.font={name:'Calibri',size:11}; b.alignment={horizontal:'center'}; b.border=BOX; });
+  const last=11+R.length; ws.autoFilter=`A11:K${last}`; ws.pageSetup.printArea=`A$1:K$${last}`;
+  const exp=R.map(r=>{ const o=bc2RowB(r.s,r.i); return [o.STT,o.HO_TEN,o.NGAY_SINH,o.CCCD,o.NOI_CU_TRU,o.CNSK,o.HANG_GPLX||'','','','',o.NOI_DUNG_SH,r.so]; });
+  let lastBuf=null;
+  const ok=await download(wb,name,back=>{
+    const w=back.getWorksheet(sn), P=[]; if(!w) return ['Thiếu sheet '+sn];
+    P.push(...verifyRows(w,12,exp,['A','B','C','D','E','F','G','H','I','J','K','L'],'Tổng hợp'));
+    if(cellStr(w,'A'+(last+1))||cellStr(w,'B'+(last+1))) P.push('Có dòng thừa sau dòng '+last);
+    // đối chiếu lại với chính dữ liệu BC2 (dấu vân tay lúc xuất BC2) và từng mã
+    if(thSig(c)!==c.bc2Sig) P.push('Dữ liệu không còn khớp Báo cáo 2 đã xuất');
+    R.forEach((r,i)=>{ const so=+cellStr(w,'L'+(12+i)), gc=cellStr(w,'K'+(12+i)); if(so!==TH_SO[gc]) P.push(`Dòng ${12+i} (${r.s.ten}): Ghi chú “${gc}” mà số ${so}`); if(so!==r.so2) P.push(`Dòng ${12+i} (${r.s.ten}): số ${so}, tính lại theo dữ liệu là ${r.so2}`); });
+    let i0=0; for(const [k,lb,L] of parts){ const ids=L.map(s=>s.cccd).join(','), got=R.slice(i0,i0+L.length).map(r=>r.s.cccd).join(','); if(ids!==got) P.push(`Phần ${lb}: thứ tự khác Báo cáo 2`); i0+=L.length; }
+    TH_BANG.forEach(([t,n],i)=>{ if(cellStr(w,'O'+(12+i))!==t||+cellStr(w,'P'+(12+i))!==n) P.push('Bảng quy định sai ở dòng '+(12+i)); });
+    if((countLines(lastBuf)[1]||0)!==Y.lines.length) P.push('Thiếu đường gạch dưới tiêu đề');
+    return P; }, buf=>{ lastBuf=addLines(buf,[{idx:1,lines:Y.lines}]); return lastBuf; });
+  if(!ok) return;
+  const cnt={}; R.forEach(r=>{ cnt[r.so]=(cnt[r.so]||0)+1; });
+  dialog('Đã xuất bảng tổng hợp nội dung thi',`<div class="note ok">${ic('check')}<span>Tool đã đọc lại file <b>${esc(name)}</b>, so từng ô với Báo cáo 2 đã xuất và tính lại mã từng người:</span></div>
+    <ul style="margin:10px 0 0;padding-left:20px;line-height:1.8"><li><b>${R.length}</b> người: ${parts.map(([k,lb,L])=>`${esc(lb)} ${L.length}`).join(' · ')} — đúng thứ tự Báo cáo 2</li>
+    <li>Cột “số”: ${Object.entries(cnt).sort((a,b)=>a[0]-b[0]).map(([k,n])=>`mã ${k} (${esc(TH_NDSH[k])}): ${n}`).join(' · ')}</li>
+    <li>Dùng ở mục <b>5. Sửa XML PC-08</b> → phần 2: bấm nút <b>Tổng hợp nội dung thi</b> (không cần chọn file), hoặc chọn file này.</li></ul>`,[['Đóng','pri']]);
 }
 function sbdScal(cfg,ex,st){ return {DV1:cfg.dv1,DV2:cfg.dv2,TAI:cfg.tai,KHOA_THI:ex.khoaThi,NGAY_THI:(ex.ngayThi||''),A1:st.a1,TONG:st.tong,
   MOI_LT:st.moiLT,MOI_H:st.moiH,LAI_LT:st.L,LAI_H:st.H,LAI_LTH:st.LH,CONG_LT:st.cLT,CONG_H:st.cH,CONG_LTH:st.cLH,HANG_NHOM:(ex.rows[0]&&ex.rows[0].hang)||'A1m'}; }
