@@ -2299,7 +2299,8 @@ $$('#phSeg button').forEach(b => b.onclick = () => phSetSrc(b.dataset.src));
 const EMB = { on: window.parent !== window, data:null };
 function embRows(part){
   const P = EMB.data && EMB.data.parts && EMB.data.parts[part]; if (!P) return null;
-  return [['STT','Họ và tên','Số định danh','Ngày sinh','Nội dung sát hạch']].concat(P.rows.map((r, i) => [i + 1, r.ten, r.cccd, r.ns || '', r.nd]));
+  const so = P.rows.some(r => r.so != null);   // danh sách có sẵn mã (Tổng hợp nội dung thi) → thêm cột “Số”
+  return [['STT','Họ và tên','Số định danh','Ngày sinh','Nội dung sát hạch'].concat(so ? ['Số'] : [])].concat(P.rows.map((r, i) => [i + 1, r.ten, r.cccd, r.ns || '', r.nd].concat(so ? [r.so] : [])));
 }
 function embUse(part){
   const rows = embRows(part); if (!rows) return;
