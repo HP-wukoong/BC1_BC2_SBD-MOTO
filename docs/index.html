@@ -717,6 +717,7 @@ async function syncStore(){
 }
 /* ===== PHIÊN BẢN — mỗi lần sửa tool thì thêm 1 dòng lên đầu ===== */
 const VERSIONS=[
+  ['4.32','18/12/2026',['DS bảo lưu: tiêu đề cột D đổi thành “Ngày tháng Sinh” theo mẫu (nội dung vẫn là ngày bảo lưu); cột Ghi chú ghi “SH lại L” thay cho “SH lại LT”']],
   ['4.31','18/12/2026',['Nút “Khóa mới”: hỏi SỐ KHÓA trước (gợi ý số lớn nhất đang có + 1), tên khóa tự ghép (vd A1m-51) và sửa được; báo ngay nếu trùng tên khóa đã có; Enter để tạo']],
   ['4.30','18/12/2026',['Tiêu đề mỗi trang có ô trạng thái lưu: ⛔ CHƯA LIÊN KẾT thư mục / ⚠ chưa được ghi (bấm để cho phép) / ● có thay đổi, đang chờ lưu / ⟳ đang lưu / ✓ Vừa lưu xong + giờ (sáng lên vài giây) / ⛔ LƯU LỖI; kèm trạng thái thư mục đám mây. Rê chuột xem giờ lưu cuối từng nơi, bấm để xử lý']],
   ['4.29','18/12/2026',['Nơi lưu dữ liệu (Dữ liệu & bảo mật): 3 nơi ghi song song khoảng 1,5 giây sau MỖI thay đổi — ① thư mục trên máy (bắt buộc, chọn 1 lần; tool tự hỏi khi chưa có), ② thư mục đám mây (thư mục Google Drive / OneDrive trên máy, tùy chọn), ③ kho cấp cứu trong trình duyệt (tool khác cùng địa chỉ dọn localStorage / IndexedDB vẫn không mất). Ghi xong đọc lại kiểm tra cỡ file',
@@ -4904,7 +4905,7 @@ async function exportBaoLuu(ex){
     ${sec('Ngày bảo lưu không thống nhất',conf,'lv-err',d=>who(d)+' — '+esc(d.b.conflict))}`,[['Đóng','pri']]); return; }
   const n=k=>L.filter(r=>ndClass(r.nd)===k).length;
   const go=await new Promise(res=>{ let done=false; const fin=v=>{ if(!done){ done=true; res(v); } };
-    const d=dialog('Xuất DS bảo lưu — '+ex.khoaThi,`<div class="note ${noFile.length||noDate.length||!anyLoc||ndDiff.length?'warn':'ok'}">${ic(noFile.length||noDate.length||!anyLoc?'alert':'check')}<span><b>${L.length}</b> người: ${n('moiH')} “Sát hạch H” · ${n('L')} “SH lại LT” · ${n('H')} “SH lại H” — giữ đúng thứ tự SBD.<br>
+    const d=dialog('Xuất DS bảo lưu — '+ex.khoaThi,`<div class="note ${noFile.length||noDate.length||!anyLoc||ndDiff.length?'warn':'ok'}">${ic(noFile.length||noDate.length||!anyLoc?'alert':'check')}<span><b>${L.length}</b> người: ${n('moiH')} “Sát hạch H” · ${n('L')} “SH lại L” · ${n('H')} “SH lại H” — giữ đúng thứ tự SBD.<br>
       Ngày bảo lưu lấy từ file _LOCTL đã nạp: <b>${D.filter(d=>d.b.v).length}</b> người có ngày.${anyLoc?'':' <b>Chưa nạp file _LOCTL nào có cột “Ngày bảo lưu”</b> — nạp file _LOCTL ở mục Nạp dữ liệu trước nếu cần điền ngày.'}</span></div>
       ${sec('Thi lại không có trong file _LOCTL — ngày bảo lưu để trống',noFile,'lv-warn')}
       ${sec('Có trong file _LOCTL nhưng cột Ngày bảo lưu trống',noDate,'lv-warn',d=>who(d)+` — file ${esc(d.b.x.file)}, dòng ${d.b.x.row}`)}
@@ -4920,19 +4921,20 @@ async function exportBaoLuu(ex){
   [5.57,34,15.57,12,7.71,13.43,7.57,4.71,9.14].forEach((w,i)=>ws.getColumn(i+1).width=w);
   const F=b=>({name:'Aptos',size:11,bold:!!b}), AC={horizontal:'center',vertical:'middle',wrapText:true}, AV={vertical:'middle',wrapText:true};
   const T={style:'thin'}, DB2={style:'double'}, HA={style:'hair'};
-  const hd=['SBD','Họ và tên','Số CMT','Ngày bảo lưu','HẠNG','Ghi chú','Có GPLX'];
+  const hd=['SBD','Họ và tên','Số CMT','Ngày tháng Sinh','HẠNG','Ghi chú','Có GPLX'];   // cột D: tiêu đề theo mẫu, NỘI DUNG vẫn là ngày bảo lưu
+  const ghi=r=>ndClass(r.nd)==='L'?'SH lại L':r.nd;   // cột F: “SH lại LT” ghi thành “SH lại L”
   ws.getRow(1).height=32.25;
   hd.forEach((t,j)=>{ const x=ws.getRow(1).getCell(j+1); x.value=t; x.font=F(true); x.alignment=AC; x.border={left:j===0?DB2:T,right:j===6?DB2:T,top:DB2,bottom:j===5?undefined:HA}; });
   const dateOf=t=>{ const m=String(t).match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m?new Date(Date.UTC(+m[3],+m[2]-1,+m[1])):null; };
   D.forEach(({r,b},i)=>{ const row=ws.getRow(2+i); row.height=20.1;
     const dv=b.v?dateOf(b.v):null;
-    const vals=[String(r.sbd),r.ten,String(r.cmt),dv||(b.v||null),r.hang,r.nd,gplxHang(r)||null];
+    const vals=[String(r.sbd),r.ten,String(r.cmt),dv||(b.v||null),r.hang,ghi(r),gplxHang(r)||null];
     vals.forEach((v,j)=>{ const x=row.getCell(j+1); x.value=v; x.font=F(false); x.alignment=(j===1||j===5)?AV:AC;
       x.border={left:j===0?DB2:T,right:j===6?DB2:T,top:(i===0||j===3)?T:undefined,bottom:HA};
       if(j===3) x.numFmt='dd/mm/yyyy'; else if(j<=2) x.numFmt='@'; }); });
   const last=1+D.length;
   ws.autoFilter=`A1:G${last}`; ws.pageSetup.printArea=`A1:G${last}`;
-  const exp=D.map(({r,b})=>[String(r.sbd),r.ten,String(r.cmt),b.v||'',r.hang,r.nd,gplxHang(r)||'']);
+  const exp=D.map(({r,b})=>[String(r.sbd),r.ten,String(r.cmt),b.v||'',r.hang,ghi(r),gplxHang(r)||'']);
   const ok=await download(wb,name,back=>{
     const P=[], w=back.getWorksheet(sn); if(!w) return ['Thiếu sheet '+sn];
     hd.forEach((t,j)=>{ const g=cellStr(w,String.fromCharCode(65+j)+'1'); if(g!==t) P.push(`Tiêu đề cột ${String.fromCharCode(65+j)}: “${g}”, đúng phải là “${t}”`); });
@@ -4950,8 +4952,8 @@ async function exportBaoLuu(ex){
     return P; });
   if(!ok) return;
   dialog('Đã xuất DS bảo lưu',`<div class="note ok">${ic('check')}<span>Tool đã đọc lại file <b>${esc(name)}</b> và so từng ô với danh sách thi + file _LOCTL:</span></div>
-    <ul style="margin:10px 0 0;padding-left:20px;line-height:1.8"><li><b>${D.length}</b> người: ${n('moiH')} “Sát hạch H” · ${n('L')} “SH lại LT” · ${n('H')} “SH lại H” — SBD, họ tên, số CMT, hạng, nội dung, GPLX khớp danh sách thi; thứ tự giữ nguyên</li>
-    <li>Ngày bảo lưu: <b>${D.filter(d=>d.b.v).length}</b> người có ngày, đúng theo file _LOCTL${noFile.length+noDate.length?` · ${noFile.length+noDate.length} người thi lại để trống (không có trong file / file để trống)`:''}</li></ul>`,[['Đóng','pri']]);
+    <ul style="margin:10px 0 0;padding-left:20px;line-height:1.8"><li><b>${D.length}</b> người: ${n('moiH')} “Sát hạch H” · ${n('L')} “SH lại L” · ${n('H')} “SH lại H” — SBD, họ tên, số CMT, hạng, nội dung, GPLX khớp danh sách thi; thứ tự giữ nguyên</li>
+    <li>Ngày bảo lưu (cột D, tiêu đề “Ngày tháng Sinh” theo mẫu): <b>${D.filter(d=>d.b.v).length}</b> người có ngày, đúng theo file _LOCTL${noFile.length+noDate.length?` · ${noFile.length+noDate.length} người thi lại để trống (không có trong file / file để trống)`:''}</li></ul>`,[['Đóng','pri']]);
 }
 /* ===== THI THỬ — mục riêng, ĐỘC LẬP: file tên <khóa>_Thithu; lưu ở DB.thithu, KHÔNG đụng khóa thi (DB.exams), BC1, BC2, SBD của học viên ===== */
 let QTT='';
