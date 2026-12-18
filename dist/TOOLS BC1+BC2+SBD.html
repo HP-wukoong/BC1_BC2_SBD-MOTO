@@ -338,6 +338,7 @@ details summary{cursor:pointer}
 </aside>
 <main>
   <div class="phead"><div><h1 id="pTitle"></h1><p id="pSub"></p></div></div>
+  <div id="danger"></div>
   <div id="alerts"></div>
   <div id="view"></div>
 </main>
@@ -711,6 +712,11 @@ async function syncStore(){
 }
 /* ===== PHIÊN BẢN — mỗi lần sửa tool thì thêm 1 dòng lên đầu ===== */
 const VERSIONS=[
+  ['4.29','18/12/2026',['Nơi lưu dữ liệu (Dữ liệu & bảo mật): 3 nơi ghi song song khoảng 1,5 giây sau MỖI thay đổi — ① thư mục trên máy (bắt buộc, chọn 1 lần; tool tự hỏi khi chưa có), ② thư mục đám mây (thư mục Google Drive / OneDrive trên máy, tùy chọn), ③ kho cấp cứu trong trình duyệt (tool khác cùng địa chỉ dọn localStorage / IndexedDB vẫn không mất). Ghi xong đọc lại kiểm tra cỡ file',
+    'Xóa dữ liệu cấp cao phải nhập MẬT KHẨU: xóa khóa, xóa toàn bộ học viên khóa, xóa khóa thi, danh sách thi thử, file mẫu, bản sao lưu, dọn bộ nhớ, bỏ liên kết thư mục, chuyển ổ. Trước mỗi lần, tool tự lưu BẢN CẤP CỨU (kho cấp cứu + thư mục capcuu/)',
+    'Nút “⇄ Chuyển sang ổ khác”: chép toàn bộ dữ liệu sang thư mục mới, đọc lại so SHA-256 từng file; đủ và khớp mới đổi sang thư mục mới, rồi mới dọn thư mục cũ (chỉ dọn phần của tool). Lỗi / mất điện giữa chừng: thư mục cũ còn nguyên',
+    'Nút “📂 Mở thư mục”: chép đường dẫn → Windows + R → Ctrl + V → Enter. “Lấy lại dữ liệu…”: gom mọi bản (mới nhất, theo ngày, cấp cứu, đám mây, kho cấp cứu) vào 1 danh sách, xem trước rồi mới khôi phục; mở tool thấy trống thì tự đề nghị lấy lại',
+    'Băng cảnh báo đỏ / vàng trên đầu mọi trang khi dữ liệu đang gặp nguy — kèm LÝ DO và nút xử lý: chưa có thư mục lưu, Chrome chưa cho phép ghi, ghi lỗi (rút ổ, đổi tên thư mục…), file trong thư mục bị xóa từ bên ngoài, đám mây dừng, tắt tự ghi']],
   ['4.28','18/12/2026',['Khôi phục dữ liệu: nhận thêm file “SaoLuu_du_lieu_tool_khac_….json” (do tool Sổ nhật ký DAT tải về trước khi xóa bộ nhớ dùng chung) — chọn file ở nút Khôi phục từ file, tool lấy đúng dữ liệu của TOOLS BC1+BC2+SBD, xem trước rồi mới ghi']],
   ['4.27','17/12/2026',['Báo cáo 2: nút “Tổng hợp nội dung thi” — xuất “Danh sách <khóa>_TONG_HOP_NOI_DUNG_THI.xlsx” đúng mẫu: gộp thi mới → thi lại → khóa ghép (STT mỗi phần từ 1), Ghi chú như BC2, cột “số” = mã nội dung sát hạch (SH lần đầu 1 · SH lần đầu(H) 8 · SH lại L 2 · SH lại L+H 3 · SH lại H 7) + BẢNG QUY ĐỊNH; chỉ xuất khi đã xuất BC2 và dữ liệu chưa đổi từ lúc đó; tính mã 2 cách và đọc lại file so từng ô',
     'Sửa XML PC-08 → phần 2: thêm nút chọn nhanh “Tổng hợp nội dung thi” (lấy thẳng từ tool, có cột Số)']],
@@ -2478,7 +2484,7 @@ const PAGES={
  cfg:['Thông tin khóa','Các thông tin in trên tiêu đề báo cáo và dùng để tính mốc nhắc việc.'],
  tq:['Tổng quan các khóa','Mọi khóa đang ở bước nào: đã xuất BC1, BC2, PC-08, SBD chưa; việc quá hạn; thay đổi chưa ghi lý do.'],
  hs:['Kho hồ sơ','Nguyên bản mọi file đã xuất ra và đã nạp vào, kèm mã kiểm tra — lấy lại đúng bản đã nộp.'],
- dl:['Dữ liệu & bảo mật','Sao lưu Google Drive, khôi phục, dung lượng, mã PIN, người thao tác, tự kiểm tra tool.'],
+ dl:['Dữ liệu & bảo mật','Nơi lưu dữ liệu (thư mục trên máy, đám mây, kho cấp cứu), lấy lại dữ liệu, chuyển ổ, mã PIN, người thao tác, tự kiểm tra tool.'],
  bn:['Bộ nhớ','Tool đang dùng bao nhiêu bộ nhớ, mục nào phải giữ, mục nào dọn được — dọn an toàn, có sao lưu và tự kiểm tra lại.'],
  hd:['Hướng dẫn','Quy trình một khóa và cách dùng tool, giữ dữ liệu an toàn.']};
 function renderCourseInfo(c){
@@ -2587,7 +2593,7 @@ function vNap(v,c){
   if($('#btnUndoLast')) $('#btnUndoLast').onclick=()=>askUndo();
   v.querySelectorAll('[data-undo]').forEach(b=>b.onclick=()=>askUndo(+b.dataset.undo));
   bindMau(v); bindForms(v); { const d=$('#namingCard'); if(d) d.ontoggle=()=>{ NAMING_OPEN=d.open; }; }
-  $('#btnWipe').onclick=()=>{ if(confirm('Xóa toàn bộ học viên, GPLX và lịch sử của khóa này?\n(Tool tự lưu một bản trước khi xóa — hoàn tác được)')){ snapshot('Xóa toàn bộ học viên khóa '+c.ten); Object.assign(c,{students:[],gplx:{},conflicts:[],log:[],seq:1}); c.sbd.locked=false; save(); render(); } };
+  $('#btnWipe').onclick=async()=>{ if(await guardDel('Xóa toàn bộ học viên, GPLX và lịch sử của khóa '+c.ten,'Khóa vẫn còn nhưng trống hoàn toàn.')){ snapshot('Xóa toàn bộ học viên khóa '+c.ten); Object.assign(c,{students:[],gplx:{},conflicts:[],log:[],seq:1}); c.sbd.locked=false; save(); render(); } };
 }
 function renderPending(){
   const el=$('#pend'); if(!el) return;
@@ -2699,7 +2705,7 @@ function bindMau(root){
       const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([buf],{type:m.type||'application/octet-stream'})); a.download=m.name; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1500);
     }catch(err){ toast('Không mở được file mẫu: '+err.message,5000); } });
   root.querySelectorAll('[data-maud]').forEach(b=>b.onclick=async e=>{ e.preventDefault(); const id=b.dataset.maud;
-    if(!confirm('Xóa file mẫu “'+DB.mau[id].name+'”?')) return; try{ await idbDel('mau:'+id); }catch(err){} delete DB.mau[id]; save(); render(); });
+    if(!(await guardDel('Xóa file mẫu “'+DB.mau[id].name+'”'))) return; try{ await idbDel('mau:'+id); }catch(err){} delete DB.mau[id]; save(); render(); });
 }
 async function mauAttach(f){
   if(!f||!MAU_ID) return;
@@ -3259,7 +3265,7 @@ function vSBD(v){
   $('#exAdd').onclick=()=>$('#fileIn').click();
   if($('#qey')) $('#qey').onchange=e=>{ QEY=e.target.value; render(); };
   const qe=$('#qe'); qe.oninput=()=>{ QE=qe.value; clearTimeout(qe._t); qe._t=setTimeout(()=>{ render(); const n=$('#qe'); n.focus(); n.setSelectionRange(n.value.length,n.value.length); },250); };
-  $('#exDel').onclick=()=>{ if(confirm('Xóa khóa thi '+ex.khoaThi+' khỏi tool? (SBD đã gán cho học viên vẫn giữ)')){ snapshot('Xóa khóa thi '+ex.khoaThi); DB.exams=DB.exams.filter(e=>e!==ex); DB.curExam=(DB.exams[0]||{}).id; save(); render(); } };
+  $('#exDel').onclick=async()=>{ if(await guardDel('Xóa khóa thi '+ex.khoaThi+' khỏi tool','Danh sách thi, số báo danh, XML số báo danh của khóa thi này bị xóa (SBD đã gán cho học viên vẫn giữ).')){ snapshot('Xóa khóa thi '+ex.khoaThi); DB.exams=DB.exams.filter(e=>e!==ex); DB.curExam=(DB.exams[0]||{}).id; save(); render(); } };
   $('#xSBD').onclick=()=>exportSBD(ex); $('#xSBDLT').onclick=()=>exportSBDPart(ex,'LT'); $('#xSBDH').onclick=()=>exportSBDPart(ex,'H'); $('#xBL').onclick=()=>exportBaoLuu(ex); $('#xGPLX').onclick=()=>askGPLX(ex); $('#pSBD').onclick=()=>printSBD(ex); $('#pdfSBD').onclick=()=>exportSBDPdf(ex); $('#tbSBD').onclick=()=>askTB(ex);
   v.querySelectorAll('[data-cf]').forEach(i=>i.onchange=()=>{ cfg[i.dataset.cf]=i.value.trim(); save(); });
   const q=$('#qs'); q.oninput=()=>{ QS=q.value; clearTimeout(q._t); q._t=setTimeout(()=>{ render(); const n=$('#qs'); n.focus(); n.setSelectionRange(n.value.length,n.value.length); },250); };
@@ -3954,7 +3960,7 @@ function vCfg(v,c){
     c[i.dataset.k]= i.type==='number'?+i.value:i.value; if(i.dataset.k==='sortRule'){ c.sortRuleSet=true; KEYCACHE.clear(); }
     cfgAutoDates(c,i.dataset.k); save(); render(); });
   const tg=$('#tgSync'); if(tg) tg.onclick=()=>{ const n=cfgDays(c); if(n){ c.thoiGian=n; save(); render(); } };
-  $('#delCourse').onclick=()=>{ if(Object.keys(DB.courses).length<2){alert('Phải còn ít nhất 1 khóa.');return;} if(confirm('Xóa hẳn khóa '+c.ten+' và toàn bộ dữ liệu?\n(Tool tự lưu một bản trước khi xóa — hoàn tác được ở mục Nạp dữ liệu)')){ snapshot('Xóa khóa '+c.ten); delete DB.courses[c.id]; DB.cur=Object.keys(DB.courses)[0]; save(); render(); } };
+  $('#delCourse').onclick=async()=>{ if(Object.keys(DB.courses).length<2){alert('Phải còn ít nhất 1 khóa.');return;} if(await guardDel('Xóa hẳn khóa '+c.ten+' và toàn bộ dữ liệu','Toàn bộ học viên, thi lại, khóa ghép, XML, GPLX, nhật ký của khóa này.')){ snapshot('Xóa khóa '+c.ten); delete DB.courses[c.id]; DB.cur=Object.keys(DB.courses)[0]; save(); render(); } };
 }
 
 /* ================== XUẤT EXCEL ================== */
@@ -5085,7 +5091,7 @@ function vTT(v){
       <td>${r.nd?`<span class="tag ${/^moi/.test(ndClass(r.nd))?'moi':'tl'}">${esc(r.nd)}</span>`:''}</td><td class="c">${g?`<b>${esc(g)}</b>`:''}</td></tr>`;}).join('')}</tbody></table></div>`;
   v.querySelectorAll('[data-tt]').forEach(b=>b.onclick=()=>{ DB.curTT=b.dataset.tt; QTT=''; save(); render(); });
   $('#ttPick').onclick=()=>$('#fileIn').click();
-  $('#ttDel').onclick=()=>{ if(confirm('Xóa danh sách thi thử '+t.label+' khỏi tool? (không ảnh hưởng dữ liệu khác)')){ snapshot('Xóa thi thử '+t.label); DB.thithu=DB.thithu.filter(e=>e!==t); DB.curTT=(DB.thithu[0]||{}).id; save(); render(); } };
+  $('#ttDel').onclick=async()=>{ if(await guardDel('Xóa danh sách thi thử '+t.label,'Không ảnh hưởng dữ liệu khác.')){ snapshot('Xóa thi thử '+t.label); DB.thithu=DB.thithu.filter(e=>e!==t); DB.curTT=(DB.thithu[0]||{}).id; save(); render(); } };
   $('#xTT').onclick=()=>exportTT(t);
   const q=$('#qtt'); q.oninput=()=>{ QTT=q.value; clearTimeout(q._t); q._t=setTimeout(()=>{ render(); const n=$('#qtt'); n.focus(); n.setSelectionRange(n.value.length,n.value.length); },250); };
 }
@@ -5232,7 +5238,7 @@ function vHS(v,c){
     ${L.length?`<div class="imp"><table><thead><tr><th>Thời điểm</th>${all?'<th>Khóa</th>':''}<th>Loại</th><th>Tên file</th><th class="c">Cỡ</th><th>Người</th><th>Mã kiểm tra</th><th></th></tr></thead><tbody>
     ${L.slice(0,400).map(a=>`<tr><td style="white-space:nowrap">${fmtDT(a.t)}</td>${all?`<td>${esc(a.khoa)}</td>`:''}<td><span class="tag ${a.kind==='nap'?'tl':'moi'}">${ARC_KIND[a.kind]||a.kind}</span></td>
       <td style="white-space:normal;max-width:360px"><b>${esc(a.file)}</b></td><td class="c">${fmtSize(a.size)}</td><td>${esc(a.u||'—')}</td>
-      <td><code style="font-size:11.5px" title="${a.sha}">${a.sha.slice(0,12)}…</code>${a.drv?` <span title="Đã có trên Google Drive" style="color:var(--ok)">${ic('check')}</span>`:''}<span data-vr="${a.id}"></span></td>
+      <td><code style="font-size:11.5px" title="${a.sha}">${a.sha.slice(0,12)}…</code>${a.drv?` <span title="Đã có trong thư mục lưu" style="color:var(--ok)">${ic('check')}</span>`:''}<span data-vr="${a.id}"></span></td>
       <td style="white-space:nowrap"><button class="btn sm" data-ag="${a.id}">${ic('download')}Tải</button></td></tr>`).join('')}</tbody></table></div>`
     :'<div class="muted" style="margin-top:10px">Chưa có file nào. File sẽ tự vào kho khi xuất hoặc nạp (từ bản 4.0).</div>'}</div>`;
   $('#hsAll').onchange=e=>{ Q.hsAll=e.target.checked; render(); };
@@ -5269,114 +5275,323 @@ async function zipCourse(c){
   return buf;
 }
 
-/* ================== GOOGLE DRIVE (qua Google Drive cho máy tính) — tự sao lưu vào thư mục ================== */
-const DRV={h:null,state:'none',busy:false,again:false,quiet:false,t:null,preUp:null,remote:null};
-const DRV_MAIN='du_lieu_moi_nhat.json';
-async function drvPerm(ask){
-  if(!DRV.h){ DRV.state='none'; return false; }
+/* ================== NƠI LƯU DỮ LIỆU (v4.29) ==================
+   1) THƯ MỤC TRÊN MÁY — bắt buộc, chọn 1 lần; ghi ngay ~1,5 giây sau mỗi thay đổi (đọc lại kiểm tra cỡ file)
+   2) THƯ MỤC ĐÁM MÂY — tùy chọn: thư mục Google Drive / OneDrive trên máy; ghi song song cùng lúc
+   3) KHO CẤP CỨU trong trình duyệt (Origin Private File System) — tự động; tool khác cùng địa chỉ dọn
+      localStorage / IndexedDB (như sự cố 18/12/2026) cũng không đụng tới
+   Xóa dữ liệu cấp cao → nhập mật khẩu; trước khi xóa luôn lưu 1 bản cấp cứu (kho cấp cứu + thư mục capcuu/). */
+const DRV={h:null,state:'none',busy:false,again:false,quiet:false,t:null,preUp:null,remote:null,moving:false};
+const CLD={h:null,state:'none'};
+const RESC={ok:null,last:'',err:'',has:false};
+const DRV_MAIN='du_lieu_moi_nhat.json', SYNC_MS=1500;
+const TOOL_ITEMS=[DRV_MAIN,'DOC_TOI.txt','saoluu','hoso','capcuu'];   // CHỈ các mục này là của tool — chuyển ổ chỉ chép / dọn đúng các mục này
+const DEL_HASH='bf719cf031b63cf7128589868fe9860ddbf053497185189b816421e336d7fa79';   // SHA-256 của mật khẩu xóa
+async function fsPerm(T,ask){
+  if(!T.h){ T.state='none'; return false; }
   let p='granted';
-  try{ if(DRV.h.queryPermission) p=await DRV.h.queryPermission({mode:'readwrite'}); if(p!=='granted'&&ask&&DRV.h.requestPermission) p=await DRV.h.requestPermission({mode:'readwrite'}); }catch(e){ p='denied'; }
-  DRV.state=p==='granted'?'ok':'need'; return DRV.state==='ok';
+  try{ if(T.h.queryPermission) p=await T.h.queryPermission({mode:'readwrite'}); if(p!=='granted'&&ask&&T.h.requestPermission) p=await T.h.requestPermission({mode:'readwrite'}); }catch(e){ p='denied'; }
+  T.state=p==='granted'?'ok':'need'; return T.state==='ok';
 }
-async function drvDir(path,create=true){ let d=DRV.h; for(const p of String(path).split('/').filter(Boolean)) d=await d.getDirectoryHandle(p,{create}); return d; }
-async function drvWrite(path,data){ const P=path.split('/'), n=P.pop(), d=await drvDir(P.join('/')); const f=await d.getFileHandle(n,{create:true}); const w=await f.createWritable(); await w.write(data); await w.close(); }
-async function drvFile(path){ try{ const P=path.split('/'), n=P.pop(), d=await drvDir(P.join('/'),false); return await (await d.getFileHandle(n)).getFile(); }catch(e){ return null; } }
-async function drvRead(path){ const f=await drvFile(path); return f?await f.text():null; }
-async function drvReadBin(path){ const f=await drvFile(path); return f?u8(await f.arrayBuffer()):null; }
-async function drvList(dir){ const out=[]; try{ const d=await drvDir(dir,false); for await (const [n,h] of d.entries()) if(h.kind==='file') out.push(n); }catch(e){} return out.sort(); }
-async function drvRemove(dir,n){ try{ const d=await drvDir(dir,false); await d.removeEntry(n); }catch(e){} }
-function drvSchedule(ms){ if(!DRV.h||DRV.state!=='ok'||(DB.drive&&DB.drive.auto===false)) return; clearTimeout(DRV.t); DRV.t=setTimeout(()=>drvBackup('tự động'),ms==null?15000:ms); }
+const drvPerm=ask=>fsPerm(DRV,ask), cldPerm=ask=>fsPerm(CLD,ask);
+async function drvDir(path,create=true,root=DRV.h){ let d=root; for(const p of String(path).split('/').filter(Boolean)) d=await d.getDirectoryHandle(p,{create}); return d; }
+async function drvWrite(path,data,root=DRV.h){ const P=path.split('/'), n=P.pop(), d=await drvDir(P.join('/'),true,root); const f=await d.getFileHandle(n,{create:true}); const w=await f.createWritable(); await w.write(data); await w.close(); }
+async function drvFile(path,root=DRV.h){ try{ const P=path.split('/'), n=P.pop(), d=await drvDir(P.join('/'),false,root); return await (await d.getFileHandle(n)).getFile(); }catch(e){ return null; } }
+async function drvRead(path,root=DRV.h){ const f=await drvFile(path,root); return f?await f.text():null; }
+async function drvReadBin(path,root=DRV.h){ const f=await drvFile(path,root); return f?u8(await f.arrayBuffer()):null; }
+async function drvList(dir,root=DRV.h){ const out=[]; try{ const d=await drvDir(dir,false,root); for await (const [n,h] of d.entries()) if(h.kind==='file') out.push(n); }catch(e){} return out.sort(); }
+async function drvRemove(dir,n,root=DRV.h){ try{ const d=await drvDir(dir,false,root); await d.removeEntry(n); }catch(e){} }
+function drvSchedule(ms){ clearTimeout(DRV.t); DRV.t=setTimeout(()=>drvBackup('tự động'),ms==null?SYNC_MS:ms); }
+/* ----- kho cấp cứu trong trình duyệt ----- */
+async function opfsDir(create=true){ const r=await navigator.storage.getDirectory(); return r.getDirectoryHandle('capcuu_bc1_bc2_sbd',{create}); }
+async function opfsWrite(name,txt){ const d=await opfsDir(); const f=await d.getFileHandle(name,{create:true}); const w=await f.createWritable(); await w.write(txt); await w.close(); }
+async function opfsRead(name){ try{ const d=await opfsDir(false); return await (await (await d.getFileHandle(name)).getFile()).text(); }catch(e){ return null; } }
+async function opfsList(){ const out=[]; try{ const d=await opfsDir(false); for await (const [n,h] of d.entries()) if(h.kind==='file'){ const f=await h.getFile(); out.push({n,size:f.size,t:f.lastModified}); } }catch(e){} return out.sort((a,b)=>b.n.localeCompare(a.n)); }
+async function opfsDel(name){ try{ const d=await opfsDir(false); await d.removeEntry(name); }catch(e){} }
+/* ghi 1 nơi (máy hoặc đám mây) — đọc lại kiểm tra; phát hiện file bị xóa từ bên ngoài */
+async function fsBackupTo(T,key,txt){
+  const root=T.h, st=DB[key]=DB[key]||{};
+  if(st.n&&!(await drvFile(DRV_MAIN,root))){ st.lost=nowIso(); st.lostOk=false; logErr(`File ${DRV_MAIN} trong thư mục “${root.name}” bị xóa từ bên ngoài tool — đã ghi lại`,'fsBackupTo'); }
+  await drvWrite(DRV_MAIN,txt,root);
+  const f=await drvFile(DRV_MAIN,root), want=new Blob([txt]).size;
+  if(!f||f.size!==want) throw new Error(`ghi ${DRV_MAIN} xong nhưng đọc lại không khớp (${f?f.size:0}/${want} byte)`);
+  await drvWrite(`saoluu/SAOLUU_${dstamp()}.json`,txt,root);
+  if(DRV.preUp) await drvWrite(`saoluu/TRUOC_NANG_CAP_v${DRV.preUp}_len_v${APP_VER}_${dstamp()}.json`,DRV.preUpText||txt,root);
+  await drvPrune(root);
+  const fl=key==='drive'?'drv':'cld';
+  for(const a of (DB.arc||[]).filter(a=>!a[fl])){ let b=null; try{ b=await idbGet('arc:'+a.id); }catch(e){} if(b){ await drvWrite(arcPath(a),u8(b),root); a[fl]=1; } }
+  if((await drvRead('DOC_TOI.txt',root))!==DRV_README) await drvWrite('DOC_TOI.txt',DRV_README,root);
+  st.last=nowIso(); st.err=''; st.n=(st.n||0)+1;
+}
 function writeQuiet(){ DRV.quiet=true; try{ writeNow(); }finally{ DRV.quiet=false; } }
 async function drvBackup(why,manual){
-  if(DRV.busy){ DRV.again=true; return false; }
-  if(!(await drvPerm(!!manual))){ renderSide(); if(manual) toast('Chưa được phép ghi vào thư mục Google Drive.',5000); return false; }
+  if(DRV.busy||DRV.moving){ DRV.again=true; return false; }
   DRV.busy=true; renderSide(); let ok=false;
   try{
     if(saveT){ clearTimeout(saveT); saveT=null; writeQuiet(); }
     const txt=await makeBackupText();
-    await drvWrite(DRV_MAIN,txt);
-    await drvWrite(`saoluu/SAOLUU_${dstamp()}.json`,txt);
-    if(DRV.preUp){ await drvWrite(`saoluu/TRUOC_NANG_CAP_v${DRV.preUp}_len_v${APP_VER}_${dstamp()}.json`,DRV.preUpText||txt); DRV.preUp=null; DRV.preUpText=null; }
-    await drvPrune();
-    for(const a of (DB.arc||[]).filter(a=>!a.drv)){ let b=null; try{ b=await idbGet('arc:'+a.id); }catch(e){} if(b){ await drvWrite(arcPath(a),u8(b)); a.drv=1; } }
-    if(!await drvRead('DOC_TOI.txt')) await drvWrite('DOC_TOI.txt',DRV_README);
-    DB.drive=DB.drive||{}; DB.drive.last=nowIso(); DB.drive.err=''; DB.drive.n=(DB.drive.n||0)+1; DB.lastBackup=DB.drive.last; DRV.remoteT=DB._t;
-    bkLog(manual?'drive-tay':'drive-auto',`${DRV_MAIN} + saoluu/SAOLUU_${dstamp()}.json`,txt.length);
-    ok=true;
-  }catch(e){ DB.drive=DB.drive||{}; DB.drive.err=(e&&e.message)||String(e); DB.drive.errT=nowIso(); logErr('Sao lưu Drive: '+DB.drive.err,'drvBackup'); if(manual) toast('Lỗi ghi Google Drive: '+DB.drive.err,6000); }
-  finally{ DRV.busy=false; writeQuiet(); renderSide(); if(DRV.again){ DRV.again=false; drvSchedule(3000); } }
-  if(ok&&manual) toast('Đã sao lưu lên thư mục Google Drive “'+(DRV.h.name||'')+'”.',4000);
+    try{ await opfsWrite('moi_nhat.json',txt); RESC.ok=true; RESC.has=true; RESC.last=nowIso(); RESC.err=''; }catch(e){ RESC.ok=false; RESC.err=(e&&e.message)||String(e); }
+    const auto=manual||!(DB.drive&&DB.drive.auto===false);
+    if(DRV.h&&auto&&await drvPerm(!!manual)){
+      try{ await fsBackupTo(DRV,'drive',txt); DB.lastBackup=DB.drive.last; DRV.remoteT=DB._t; bkLog(manual?'drive-tay':'drive-auto',`${DRV_MAIN} + saoluu/SAOLUU_${dstamp()}.json`,txt.length); ok=true; }
+      catch(e){ DB.drive.err=(e&&e.message)||String(e); DB.drive.errT=nowIso(); logErr('Ghi thư mục trên máy: '+DB.drive.err,'drvBackup'); if(manual) toast('Lỗi ghi thư mục trên máy: '+DB.drive.err,6000); }
+    }
+    if(CLD.h&&auto&&await cldPerm(!!manual)){
+      try{ await fsBackupTo(CLD,'cloud',txt); }
+      catch(e){ DB.cloud.err=(e&&e.message)||String(e); DB.cloud.errT=nowIso(); logErr('Ghi thư mục đám mây: '+DB.cloud.err,'drvBackup'); if(manual) toast('Lỗi ghi thư mục đám mây: '+DB.cloud.err,6000); }
+    }
+    if(ok&&DRV.preUp){ DRV.preUp=null; DRV.preUpText=null; }
+  }catch(e){ DB.drive=DB.drive||{}; DB.drive.err=(e&&e.message)||String(e); DB.drive.errT=nowIso(); logErr('Sao lưu: '+DB.drive.err,'drvBackup'); if(manual) toast('Lỗi sao lưu: '+DB.drive.err,6000); }
+  finally{ DRV.busy=false; writeQuiet(); renderSide(); if(DRV.again){ DRV.again=false; drvSchedule(800); } }
+  if(ok&&manual) toast('Đã lưu vào thư mục “'+(DRV.h.name||'')+'”'+(CLD.h&&CLD.state==='ok'?' và thư mục đám mây':'')+'.',4000);
   return ok;
 }
-/* giữ 30 ngày gần nhất + bản cuối mỗi tháng; không xóa bản “trước nâng cấp” */
-async function drvPrune(){
-  const L=(await drvList('saoluu')).filter(n=>/^SAOLUU_\d{4}-\d{2}-\d{2}\.json$/.test(n)).sort().reverse();
+/* giữ 30 ngày gần nhất + bản cuối mỗi tháng; không xóa bản “trước nâng cấp”, bản thủ công, bản cấp cứu */
+async function drvPrune(root=DRV.h){
+  const L=(await drvList('saoluu',root)).filter(n=>/^SAOLUU_\d{4}-\d{2}-\d{2}\.json$/.test(n)).sort().reverse();
   const keep=new Set(L.slice(0,30)), month=new Set();
   for(const n of L){ const m=n.slice(7,14); if(!month.has(m)){ month.add(m); keep.add(n); } }
-  for(const n of L) if(!keep.has(n)) await drvRemove('saoluu',n);
+  for(const n of L) if(!keep.has(n)) await drvRemove('saoluu',n,root);
 }
-const DRV_README=`THƯ MỤC SAO LƯU CỦA TOOLS BC1+BC2+SBD\r\n\r\n`+
- `du_lieu_moi_nhat.json : toàn bộ dữ liệu tool, tự ghi lại sau mỗi lần thay đổi (khoảng 15 giây sau)\r\n`+
- `saoluu/               : bản sao lưu theo ngày (giữ 30 ngày gần nhất + bản cuối mỗi tháng) và bản trước mỗi lần nâng cấp tool\r\n`+
+const DRV_README=`THƯ MỤC DỮ LIỆU CỦA TOOLS BC1+BC2+SBD — ĐỪNG XÓA, ĐỪNG ĐỔI TÊN, ĐỪNG SỬA TAY\r\n\r\n`+
+ `du_lieu_moi_nhat.json : toàn bộ dữ liệu tool, tự ghi lại khoảng 1,5 giây sau mỗi thay đổi\r\n`+
+ `saoluu/               : bản theo ngày (giữ 30 ngày gần nhất + bản cuối mỗi tháng), bản thủ công, bản trước mỗi lần nâng cấp\r\n`+
+ `capcuu/               : bản CẤP CỨU tự lưu ngay trước mỗi thao tác xóa / chuyển dữ liệu (giữ 50 bản gần nhất)\r\n`+
  `hoso/<khóa>/          : nguyên bản các file đã xuất ra và đã nạp vào, theo từng khóa\r\n\r\n`+
- `Lấy lại dữ liệu trên máy khác: mở tool → Dữ liệu & bảo mật → Liên kết thư mục → chọn đúng thư mục này → tool hỏi khôi phục.\r\n`+
- `ĐỪNG sửa tay các file .json trong thư mục này (tool kiểm tra mã SHA-256, file bị sửa sẽ bị cảnh báo).\r\n`;
+ `Chuyển sang ổ / thư mục khác: dùng nút "Chuyển sang ổ khác" trong tool (Dữ liệu & bảo mật) — tool chép, kiểm tra từng file rồi mới dọn chỗ cũ.\r\n`+
+ `Lấy lại dữ liệu (máy khác, cài lại Windows, trình duyệt bị xóa dữ liệu): mở tool → chọn đúng thư mục này → tool hỏi khôi phục.\r\n`+
+ `Các file .json có mã kiểm tra SHA-256 — sửa tay sẽ bị cảnh báo là file hỏng.\r\n`;
+function pickerErr(e){ if(e&&e.name!=='AbortError') toast('Không chọn được thư mục: '+e.message,5000); }
+function noPicker(){ if(window.showDirectoryPicker) return false; dialog('Trình duyệt không hỗ trợ',`<div class="note warn">${ic('alert')}<span>Ghi dữ liệu vào thư mục trên máy chỉ có trên <b>Google Chrome</b> hoặc <b>Microsoft Edge</b> bản mới. Hãy mở tool bằng Chrome.</span></div>`,[['Đóng','pri']]); return true; }
 async function drvLink(handle){
   let h=handle;
-  if(!h){
-    if(!window.showDirectoryPicker){ dialog('Trình duyệt không hỗ trợ',`<div class="note warn">${ic('alert')}<span>Chức năng ghi vào thư mục chỉ có trên <b>Google Chrome</b> hoặc <b>Microsoft Edge</b> bản mới. Hãy mở tool bằng Chrome.</span></div>`,[['Đóng','pri']]); return false; }
-    try{ h=await window.showDirectoryPicker({id:'toolsbc1bc2sbd',mode:'readwrite'}); }
-    catch(e){ if(e.name!=='AbortError') toast('Không chọn được thư mục: '+e.message,5000); return false; }
-  }
-  DRV.h=h; try{ await idbSet('drvHandle',h); }catch(e){ /* trình duyệt không lưu được liên kết → mỗi lần mở phải chọn lại */ DRV.noPersist=true; }
-  DB.drive={...(DB.drive||{}),name:h.name,t:nowIso(),auto:true,err:''};
+  if(!h){ if(noPicker()) return false; try{ h=await window.showDirectoryPicker({id:'toolsbc1bc2sbd',mode:'readwrite'}); }catch(e){ pickerErr(e); return false; } }
+  if(CLD.h&&await h.isSameEntry(CLD.h)){ toast('Thư mục này đang là thư mục ĐÁM MÂY — chọn thư mục khác cho bản trên máy.',6000); return false; }
+  DRV.h=h; try{ await idbSet('drvHandle',h); DRV.noPersist=false; }catch(e){ DRV.noPersist=true; }
+  DB.drive={...(DB.drive||{}),name:h.name,t:nowIso(),auto:true,err:'',lost:'',n:0};
+  if(DB.drive.pathFor!==h.name) DB.drive.path='';
   await drvPerm(true); writeQuiet(); renderSide();
   if(DRV.state!=='ok'){ toast('Chưa được cấp quyền ghi vào thư mục.',5000); render(); return false; }
   const remote=await drvRead(DRV_MAIN);
   if(remote){ const info=await peekBackup(remote);
-    if(info&&(!hasData()||(info.t||0)>(DB._t||0)+2000)){ await restoreFlow(remote,`thư mục Google Drive “${h.name}”`,true); render(); return true; } }
+    if(info&&(!hasData()||(info.t||0)>(DB._t||0)+2000)){ await restoreFlow(remote,`thư mục “${h.name}”`,true); render(); return true; } }
   await drvBackup('liên kết',true); render(); return true;
+}
+async function cldLink(){
+  if(noPicker()) return false;
+  let h; try{ h=await window.showDirectoryPicker({id:'toolsbc1bc2sbd_cloud',mode:'readwrite'}); }catch(e){ pickerErr(e); return false; }
+  if(DRV.h&&await h.isSameEntry(DRV.h)){ dialog('Trùng thư mục trên máy',`<div class="note warn">${ic('alert')}<span>Đây chính là thư mục lưu trên máy. Thư mục đám mây phải là thư mục <b>khác</b>, nằm trong ổ <b>Google Drive (G:)</b> hoặc thư mục <b>OneDrive</b> — để có bản thứ hai trên mạng.</span></div>`,[['Đóng','pri']]); return false; }
+  CLD.h=h; try{ await idbSet('cldHandle',h); }catch(e){}
+  DB.cloud={...(DB.cloud||{}),name:h.name,t:nowIso(),err:'',lost:'',n:0};
+  await cldPerm(true); writeQuiet();
+  if(CLD.state!=='ok'){ toast('Chưa được cấp quyền ghi vào thư mục đám mây.',5000); render(); return false; }
+  await drvBackup('liên kết đám mây',true); render(); return true;
 }
 async function drvLoad(){
   try{ const h=await idbGet('drvHandle'); if(h){ DRV.h=h; await drvPerm(false); } }catch(e){}
+  try{ const h=await idbGet('cldHandle'); if(h){ CLD.h=h; await cldPerm(false); } }catch(e){}
+  RESC.has=!!(await opfsRead('moi_nhat.json'));
   renderSide();
-  if(DRV.state==='ok') await drvCompare();
+  if(DRV.state==='ok') await drvCompare(); else drvSchedule(2000);
 }
-/* lúc mở tool: thư mục Drive có dữ liệu mới hơn (sửa trên máy khác) hoặc tool đang trống → hỏi khôi phục */
+/* lúc mở tool: thư mục có dữ liệu mới hơn (sửa trên máy khác) hoặc tool đang trống → hỏi khôi phục */
 async function drvCompare(){
   const remote=await drvRead(DRV_MAIN); if(!remote) { drvSchedule(2000); return; }
   const info=await peekBackup(remote); if(!info) return;
-  if(!hasData()&&info.n){ await restoreFlow(remote,`thư mục Google Drive “${DRV.h.name}”`,true); return; }
+  if(!hasData()&&info.n){ await restoreFlow(remote,`thư mục “${DRV.h.name}”`,true); return; }
   if((info.t||0)>(DB._t||0)+2000){
-    dialog('Trên Google Drive có dữ liệu mới hơn',`<div class="note warn">${ic('alert')}<span>Bản trên thư mục Drive cập nhật lúc <b>${fmtDT(new Date(info.t).toISOString())}</b>, mới hơn dữ liệu trong trình duyệt này (<b>${DB._t?fmtDT(new Date(DB._t).toISOString()):'—'}</b>) — có thể đã làm trên máy khác.</span></div>
-      <div class="muted" style="margin-top:8px">Xem trước rồi chọn khôi phục; hoặc bỏ qua để giữ dữ liệu trên máy này (lần sao lưu tới sẽ ghi đè bản trên Drive).</div>`,
-      [['Giữ dữ liệu máy này','',()=>{ drvSchedule(2000); }],['Xem & khôi phục','pri',()=>{ setTimeout(()=>restoreFlow(remote,`thư mục Google Drive “${DRV.h.name}”`,true),0); }]]);
-  } else drvSchedule(5000);
+    dialog('Thư mục lưu có dữ liệu mới hơn',`<div class="note warn">${ic('alert')}<span>Bản trong thư mục <b>${esc(DRV.h.name)}</b> cập nhật lúc <b>${fmtDT(new Date(info.t).toISOString())}</b>, mới hơn dữ liệu trong trình duyệt này (<b>${DB._t?fmtDT(new Date(DB._t).toISOString()):'—'}</b>) — có thể đã làm trên máy khác.</span></div>
+      <div class="muted" style="margin-top:8px">Xem trước rồi chọn khôi phục; hoặc giữ dữ liệu máy này (lần lưu tới sẽ ghi đè bản trong thư mục — bản cũ vẫn còn trong saoluu/).</div>`,
+      [['Giữ dữ liệu máy này','',()=>{ drvSchedule(2000); }],['Xem & khôi phục','pri',()=>{ setTimeout(()=>restoreFlow(remote,`thư mục “${DRV.h.name}”`,true),0); }]]);
+  } else drvSchedule(3000);
 }
 async function drvUnlink(){
-  if(!confirm('Bỏ liên kết thư mục Google Drive?\nCác file đã sao lưu trên Drive vẫn còn nguyên, chỉ là tool thôi tự ghi vào đó.')) return;
+  if(!(await guardDel('Bỏ liên kết thư mục lưu trên máy “'+(DRV.h?DRV.h.name:'')+'”','Các file trong thư mục vẫn còn nguyên, nhưng từ giờ tool <b>không ghi</b> vào đó nữa — dữ liệu chỉ còn trong trình duyệt.'))) return;
   DRV.h=null; DRV.state='none'; try{ await idbDel('drvHandle'); }catch(e){} DB.drive={...(DB.drive||{}),name:'',auto:true}; save(); render();
 }
+async function cldUnlink(){
+  if(!(await guardDel('Bỏ liên kết thư mục đám mây “'+(CLD.h?CLD.h.name:'')+'”','File đã lưu trên đám mây vẫn còn; từ giờ tool không ghi bản thứ hai lên đó nữa.'))) return;
+  CLD.h=null; CLD.state='none'; try{ await idbDel('cldHandle'); }catch(e){} DB.cloud={...(DB.cloud||{}),name:''}; save(); render();
+}
+/* ----- bản cấp cứu: chụp dữ liệu NGAY lúc gọi (trước khi thao tác đổi dữ liệu) ----- */
+async function rescuePoint(label){
+  const snap=JSON.stringify(DB);
+  try{
+    const txt=await makeBackupText(false,JSON.parse(snap)), name=`CAPCUU_${tstamp()}_${safeName(asciiName(label)).replace(/\s+/g,'_').slice(0,70)}.json`;
+    try{ await opfsWrite(name,txt); RESC.has=true; const L=(await opfsList()).filter(x=>/^CAPCUU_/.test(x.n)); for(const x of L.slice(20)) await opfsDel(x.n); }catch(e){ RESC.ok=false; RESC.err=(e&&e.message)||String(e); }
+    for(const T of [DRV,CLD]) if(T.h&&T.state==='ok'){ try{ await drvWrite('capcuu/'+name,txt,T.h); const L=(await drvList('capcuu',T.h)).filter(n=>/^CAPCUU_/.test(n)).sort().reverse(); for(const n of L.slice(50)) await drvRemove('capcuu',n,T.h); }catch(e){ logErr('Bản cấp cứu: '+e.message,'rescuePoint'); } }
+    DB.rescLast={t:nowIso(),label,file:name}; return true;
+  }catch(e){ logErr('Không tạo được bản cấp cứu: '+e.message,'rescuePoint'); return false; }
+}
+/* ----- xóa dữ liệu cấp cao: bắt nhập mật khẩu, lưu bản cấp cứu rồi mới cho xóa ----- */
+function guardDel(label,detail){
+  return new Promise(res=>{ let done=false; const fin=v=>{ if(!done){ done=true; res(v); } };
+    const d=dialog('Cần mật khẩu để tiếp tục',`<div class="note warn">${ic('alert')}<span><b>${esc(label)}</b>${detail?'<div style="margin-top:6px;font-weight:400">'+detail+'</div>':''}</span></div>
+      <div class="muted" style="margin-top:8px;font-size:13px">Đây là dữ liệu cấp cao (dùng lập báo cáo, hồ sơ thi). Trước khi làm, tool tự lưu <b>bản cấp cứu</b> (trong trình duyệt${DRV.state==='ok'?' và thư mục <code>capcuu</code>':''}) — lấy lại ở <b>Dữ liệu &amp; bảo mật → Lấy lại dữ liệu</b>.</div>
+      <label style="display:block;margin-top:10px;font-weight:600">Mật khẩu<input type="password" id="gdPw" autocomplete="new-password" style="width:100%;margin-top:4px;font-weight:400"></label>
+      <div id="gdMsg" style="color:var(--seal);font-size:13px;min-height:18px;margin-top:4px"></div>`,
+      [['Hủy','',()=>fin(false)],['Xác nhận','danger',()=>{ check(); return false; }]]);
+    let busy=false;
+    const check=async()=>{ if(busy) return; const v=$('#gdPw').value;
+      if(await sha256(v)!==DEL_HASH){ $('#gdMsg').textContent=v?'Sai mật khẩu — không thay đổi gì.':'Chưa nhập mật khẩu.'; $('#gdPw').select(); return; }
+      busy=true; $('#gdMsg').style.color='var(--ink-2)'; $('#gdMsg').textContent='Đang lưu bản cấp cứu…';
+      await rescuePoint('Truoc khi '+label); fin(true); d.close(); };
+    d.addEventListener('close',()=>fin(false),{once:true});
+    $('#gdPw').onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); check(); } }; setTimeout(()=>{ const x=$('#gdPw'); if(x) x.focus(); },60);
+  });
+}
+/* ----- CHUYỂN DỮ LIỆU sang ổ / thư mục khác: chép → đọc lại so SHA-256 từng file → đổi sang thư mục mới → mới dọn thư mục cũ ----- */
+async function drvMove(){
+  if(!DRV.h){ toast('Chưa có thư mục lưu để chuyển.',4000); return; }
+  if(!(await drvPerm(true))){ toast('Chưa được phép đọc / ghi thư mục hiện tại.',5000); return; }
+  if(noPicker()) return;
+  let nh; try{ nh=await window.showDirectoryPicker({id:'toolsbc1bc2sbd_moi',mode:'readwrite'}); }catch(e){ pickerErr(e); return; }
+  const old=DRV.h, stop=m=>{ dialog('Chưa chuyển — không thay đổi gì',`<div class="note warn">${ic('alert')}<span>${m}</span></div><div class="muted" style="margin-top:8px">Dữ liệu vẫn ở thư mục cũ <b>${esc(old.name)}</b>, tool vẫn ghi vào đó như bình thường.</div>`,[['Đóng','pri']]); };
+  if(await nh.isSameEntry(old)) return stop('Bạn chọn đúng thư mục đang dùng.');
+  try{ if(await old.resolve(nh)) return stop('Thư mục mới nằm <b>bên trong</b> thư mục cũ — chọn thư mục ở chỗ khác (ổ khác hoặc thư mục ngang hàng).'); }catch(e){}
+  try{ if(await nh.resolve(old)) return stop('Thư mục cũ nằm <b>bên trong</b> thư mục mới — chọn một thư mục riêng (vd tạo thư mục mới “BC1_BC2_SBD”).'); }catch(e){}
+  if(CLD.h&&await nh.isSameEntry(CLD.h)) return stop('Đây là thư mục đám mây đang liên kết — chọn thư mục khác.');
+  const exist=[]; for await (const [n] of nh.entries()) if(TOOL_ITEMS.includes(n)) exist.push(n);
+  let ov='';
+  if(exist.length){ const t=await drvRead(DRV_MAIN,nh), info=t&&await peekBackup(t);
+    ov=`<div style="margin-top:6px;color:var(--seal)">⚠ Thư mục mới ĐÃ CÓ dữ liệu của tool${info&&info.t?` (cập nhật ${fmtDT(new Date(info.t).toISOString())})`:''}: ${exist.map(esc).join(', ')} — file trùng tên sẽ bị ghi đè bằng dữ liệu hiện tại.</div>`; }
+  if(!(await guardDel(`Chuyển dữ liệu: “${old.name}” → “${nh.name}”`,
+    `Tool <b>chép</b> toàn bộ dữ liệu sang thư mục mới, đọc lại so từng file (dung lượng + mã SHA-256). Đủ và khớp hết mới đổi sang dùng thư mục mới, <b>sau đó</b> mới dọn thư mục cũ. Lỗi giữa chừng / mất điện: thư mục cũ còn nguyên, tool vẫn dùng thư mục cũ.${ov}`))) return;
+  await drvBackup('trước khi chuyển',true);
+  DRV.moving=true;
+  const files=[];
+  const walk=async(dir,pre)=>{ for await (const [n,h] of dir.entries()){ if(!pre&&!TOOL_ITEMS.includes(n)) continue; const rel=pre?pre+'/'+n:n; if(h.kind==='file') files.push({rel,f:await h.getFile()}); else await walk(h,rel); } };
+  const d=dialog('Đang chuyển dữ liệu — đừng tắt máy, đừng đóng tool',`<div id="mvTx" style="font-size:13.5px">Đang liệt kê file…</div>
+    <div style="height:12px;background:var(--sunken);border-radius:6px;margin-top:10px;overflow:hidden"><div id="mvBar" style="height:100%;width:0;background:var(--brand);transition:width .2s"></div></div>
+    <div class="muted" id="mvSub" style="font-size:12.5px;margin-top:6px"></div>`,[]);
+  const noEsc=e=>e.preventDefault(); d.addEventListener('cancel',noEsc);
+  const ui=(t,p,s)=>{ const a=$('#mvTx'),b=$('#mvBar'),c=$('#mvSub'); if(a) a.innerHTML=t; if(b) b.style.width=(p*100).toFixed(1)+'%'; if(c) c.textContent=s||''; };
+  let done=0, bytes=0, total=0;
+  try{
+    await walk(old,''); total=files.reduce((t,x)=>t+x.f.size,0);
+    for(const x of files){
+      ui(`Chép &amp; kiểm tra <b>${done+1}/${files.length}</b>`,total?bytes/total:done/files.length,x.rel);
+      const buf=await x.f.arrayBuffer();
+      await drvWrite(x.rel,buf,nh);
+      const back=await drvFile(x.rel,nh);
+      if(!back||back.size!==x.f.size) throw new Error(`“${x.rel}”: đọc lại sai dung lượng (${back?back.size:0}/${x.f.size} byte)`);
+      if(await sha256(buf)!==await sha256(await back.arrayBuffer())) throw new Error(`“${x.rel}”: nội dung chép sang không khớp (SHA-256)`);
+      done++; bytes+=x.f.size;
+    }
+  }catch(e){ DRV.moving=false; d.removeEventListener('cancel',noEsc); d.close();
+    return stop(`Lỗi khi chép: ${esc((e&&e.message)||String(e))}<br>Đã chép đúng ${done}/${files.length} file. Thư mục mới “${esc(nh.name)}” có thể còn bản chép dở — tool KHÔNG dùng nó.`); }
+  // đổi sang thư mục mới, ghi bản mới nhất, đọc lại xác nhận
+  ui('Đổi sang thư mục mới…',1,'');
+  const prevDrive={...(DB.drive||{})};
+  DRV.h=nh; DRV.state='ok'; try{ await idbSet('drvHandle',nh); }catch(e){}
+  DB.drive={...prevDrive,name:nh.name,path:'',pathFor:'',t:nowIso(),err:'',lost:'',prev:{name:old.name,path:prevDrive.path||'',t:nowIso()}};
+  DRV.moving=false; const ok=await drvBackup('sau khi chuyển',true);
+  const chk=await drvRead(DRV_MAIN,nh), ci=chk&&await peekBackup(chk);
+  if(!ok||!ci){ DRV.h=old; try{ await idbSet('drvHandle',old); }catch(e){} DB.drive=prevDrive; await drvPerm(false); writeQuiet();
+    d.removeEventListener('cancel',noEsc); d.close(); return stop('Thư mục mới ghi được nhưng không đọc lại được dữ liệu — đã quay lại dùng thư mục cũ.'); }
+  // dọn thư mục cũ — chỉ các mục của tool
+  ui('Dọn thư mục cũ…',1,'');
+  const left=[];
+  for(const n of TOOL_ITEMS){ try{ await old.removeEntry(n,{recursive:true}); }catch(e){ if(e.name!=='NotFoundError') left.push(n+' ('+e.message+')'); } }
+  let rest=0; try{ for await (const _ of old.entries()) rest++; }catch(e){}
+  bkLog('chuyen',`${old.name} → ${nh.name}`,bytes,{n:files.length});
+  writeQuiet(); d.removeEventListener('cancel',noEsc); d.close(); render();
+  dialog('Đã chuyển dữ liệu xong',`<div class="note ok">${ic('check')}<span>Đã chép và kiểm tra khớp <b>${files.length}</b> file (${fmtSize(bytes)}) sang thư mục <b>${esc(nh.name)}</b>. Từ giờ tool ghi vào thư mục này.</span></div>
+    ${left.length?`<div class="note warn" style="margin-top:8px">${ic('alert')}<span>Chưa dọn được ở thư mục cũ: ${left.map(esc).join(', ')} — có thể đang bị chương trình khác mở. Dữ liệu ở thư mục mới đã đủ, xóa tay phần còn lại sau.</span></div>`
+      :`<div class="muted" style="margin-top:8px">Thư mục cũ <b>${esc(old.name)}</b> đã dọn sạch phần của tool${rest?` (còn ${rest} mục KHÔNG phải của tool — giữ nguyên)`:' và đang trống — xóa tay thư mục rỗng này nếu muốn'}.</div>`}
+    <label style="display:block;margin-top:12px;font-weight:600">Đường dẫn thư mục mới <span class="muted" style="font-weight:400">(dán từ thanh địa chỉ File Explorer — để mở nhanh về sau)</span>
+    <input type="text" id="mvPath" placeholder="Ví dụ: E:\\DU_LIEU\\${esc(nh.name)}" style="width:100%;margin-top:4px;font-family:monospace;font-weight:400"></label>`,
+    [['Xong','pri',()=>{ const p=($('#mvPath').value||'').trim(); if(p){ DB.drive.path=p; DB.drive.pathFor=nh.name; save(); render(); } }]]);
+}
+/* ----- mở nhanh thư mục: chép đường dẫn → Windows + R → Ctrl + V → Enter ----- */
+async function drvOpen(){
+  const p=drvPathOf();
+  if(!p){ TAB='dl'; render(); setTimeout(()=>{ const x=$('#bfPath'); if(x){ x.scrollIntoView({behavior:'smooth',block:'center'}); x.focus(); } toast('Dán đường dẫn thư mục (copy từ thanh địa chỉ File Explorer) vào ô này 1 lần, bấm Lưu.',7000); },80); return; }
+  try{ await navigator.clipboard.writeText(p); toast('Đã chép đường dẫn. Bấm Windows + R → Ctrl + V → Enter để mở thư mục.',7000); }
+  catch(e){ prompt('Chép đường dẫn này, rồi bấm Windows + R → dán → Enter:',p); }
+}
 async function drvPickRestore(){
-  if(!(await drvPerm(true))){ toast('Chưa được phép đọc thư mục Google Drive.',5000); return; }
-  const L=(await drvList('saoluu')).filter(n=>/\.json$/i.test(n)).reverse();
-  const main=await drvFile(DRV_MAIN);
-  dialog('Lấy dữ liệu từ Google Drive',`<div class="muted">Chọn bản sao lưu để xem trước — chưa thay đổi gì cho tới khi bấm Khôi phục.</div>
-    <div class="imp" style="max-height:340px;overflow:auto;margin-top:10px"><table><tbody>
-    ${main?`<tr><td><b>${DRV_MAIN}</b><div class="muted" style="font-size:12px">bản mới nhất · ${fmtDT(new Date(main.lastModified).toISOString())} · ${fmtSize(main.size)}</div></td><td><button class="btn sm pri" data-dr="${DRV_MAIN}">Xem</button></td></tr>`:''}
-    ${L.map(n=>`<tr><td>${esc(n)}</td><td><button class="btn sm" data-dr="saoluu/${esc(n)}">Xem</button></td></tr>`).join('')}
-    ${!main&&!L.length?'<tr><td class="muted">Thư mục chưa có bản sao lưu nào.</td></tr>':''}</tbody></table></div>`,[['Đóng','']]);
-  $('#dlgB').querySelectorAll('[data-dr]').forEach(b=>b.onclick=async()=>{ const p=b.dataset.dr, t=await drvRead(p); $('#dlg').close(); if(t) restoreFlow(t,'Google Drive: '+p); else toast('Không đọc được '+p,5000); });
+  const L=[];   // {src, label, t, size, read}
+  const main=DRV.h&&await drvPerm(true)?await drvFile(DRV_MAIN):null;
+  if(main) L.push({g:'Thư mục trên máy',n:DRV_MAIN,note:'bản mới nhất',t:main.lastModified,size:main.size,read:()=>drvRead(DRV_MAIN)});
+  if(DRV.state==='ok'){ for(const dir of ['capcuu','saoluu']) for(const n of (await drvList(dir)).filter(n=>/\.json$/i.test(n)).reverse()){ L.push({g:'Thư mục trên máy',n:dir+'/'+n,note:dir==='capcuu'?'bản cấp cứu':bkType(n),read:()=>drvRead(dir+'/'+n)}); } }
+  if(CLD.h&&await cldPerm(false)){ const f=await drvFile(DRV_MAIN,CLD.h); if(f) L.push({g:'Thư mục đám mây',n:DRV_MAIN,note:'bản mới nhất',t:f.lastModified,size:f.size,read:()=>drvRead(DRV_MAIN,CLD.h)}); }
+  for(const x of await opfsList()) L.push({g:'Kho cấp cứu trong trình duyệt',n:x.n,note:x.n==='moi_nhat.json'?'bản tự động gần nhất':'bản cấp cứu',t:x.t,size:x.size,read:()=>opfsRead(x.n)});
+  const lbl=x=>x.n.replace(/^CAPCUU_(\d{4}-\d{2}-\d{2})_(\d{2})(\d{2})(\d{2})_/,'$1 $2:$3:$4 · ').replace(/\.json$/,'');
+  dialog('Lấy lại dữ liệu',`<div class="muted">Chọn bản để <b>xem trước</b> — chưa thay đổi gì cho tới khi bấm Khôi phục. Trước khi khôi phục, tool tự lưu bản hiện tại.</div>
+    <div class="imp" style="max-height:380px;overflow:auto;margin-top:10px"><table><tbody>
+    ${L.length?L.map((x,i)=>`${i===0||L[i-1].g!==x.g?`<tr><td colspan="3" style="background:var(--sunken)"><b>${esc(x.g)}</b></td></tr>`:''}<tr><td style="padding-left:16px">${esc(lbl(x))}<div class="muted" style="font-size:12px">${esc(x.note)}${x.t?' · '+fmtDT(new Date(x.t).toISOString()):''}${x.size?' · '+fmtSize(x.size):''}</div></td><td></td><td><button class="btn sm ${i?'':'pri'}" data-rp="${i}">Xem</button></td></tr>`).join('')
+      :'<tr><td class="muted">Chưa có bản nào. Chọn thư mục lưu (hoặc file SAOLUU_….json) để lấy lại.</td></tr>'}</tbody></table></div>`,
+    [['Chọn file khác…','',()=>{ $('#restoreFile').click(); }],['Đóng','']]);
+  $('#dlg').classList.add('wide');
+  $('#dlgB').querySelectorAll('[data-rp]').forEach(b=>b.onclick=async()=>{ const x=L[+b.dataset.rp], t=await x.read(); $('#dlg').close(); if(t) restoreFlow(t,x.g+': '+x.n); else toast('Không đọc được '+x.n,5000); });
+}
+/* ----- thẻ “Nơi lưu dữ liệu” (Dữ liệu & bảo mật) ----- */
+function storeCard(){
+  const dr=DB.drive||{}, cl=DB.cloud||{}, bad=o=>o.err&&(!o.last||o.errT>o.last);
+  const st=(T,o)=>!T.h?'<b style="color:var(--seal)">✖ chưa chọn</b>':T.state!=='ok'?'<b style="color:#b26b00">⚠ chưa cho phép ghi</b>':bad(o)?`<b style="color:var(--seal)">✖ lỗi</b><div style="font-size:12px;color:var(--seal)">${esc(o.err)}</div>`:'<b style="color:var(--ok)">● đang đồng bộ</b>';
+  const tm=x=>x?fmtDT(x):'—', btn=(id,t,cls)=>`<button class="btn sm ${cls||''}" id="${id}">${t}</button>`;
+  const r1=!DRV.h?btn('stLink','Chọn thư mục…','pri'):DRV.state!=='ok'?btn('stAllow','Cho phép ghi','pri')+btn('stLink','Chọn lại'):
+    btn('stOpen','📂 Mở thư mục')+btn('stMove','⇄ Chuyển sang ổ khác…')+btn('stLink','Đổi thư mục')+btn('stOff','Bỏ liên kết','','');
+  const r2=!CLD.h?btn('stCLink','Liên kết…'):CLD.state!=='ok'?btn('stCAllow','Cho phép ghi','pri')+btn('stCOff','Bỏ liên kết'):btn('stCOff','Bỏ liên kết');
+  const row=(ic2,name,sub,s,t,b)=>`<tr><td style="font-size:20px;width:30px">${ic2}</td><td style="min-width:260px"><b>${name}</b><div class="muted" style="font-size:12.5px">${sub}</div></td><td>${s}</td><td style="white-space:nowrap">${t}</td><td style="white-space:nowrap">${b}</td></tr>`;
+  return `<div class="card" id="stCard"><div class="row"><h2 style="margin:0">Nơi lưu dữ liệu</h2><span class="muted">Mỗi thay đổi tự ghi sau khoảng 1,5 giây vào cả 3 nơi.</span><span style="flex:1"></span>
+      <button class="btn pri" id="stNow">${ic('upload')}Lưu ngay</button><button class="btn" id="stGet">${ic('download')}Lấy lại dữ liệu…</button></div>
+    <div class="imp" style="margin-top:10px"><table><thead><tr><th></th><th>Nơi lưu</th><th>Trạng thái</th><th>Ghi lần cuối</th><th></th></tr></thead><tbody>
+    ${row('💻','Thư mục trên máy <span class="muted" style="font-weight:400">(bản chính)</span>',DRV.h?`<b>${esc(DRV.h.name)}</b>${drvPathOf()?` · <code>${esc(drvPathOf())}</code>`:' · <span style="color:#b26b00">chưa ghi đường dẫn (để mở nhanh)</span>'}`:'Nên chọn thư mục ở ổ D, vd D:\\DU_LIEU_TOOLS\\BC1_BC2_SBD',st(DRV,dr),tm(dr.last),r1)}
+    ${row('☁️','Thư mục đám mây <span class="muted" style="font-weight:400">(tùy chọn)</span>',CLD.h?`<b>${esc(CLD.h.name)}</b>`:'Ổ Google Drive (G:) / OneDrive — bản thứ 2 trên mạng',CLD.h?st(CLD,cl):'<span class="muted">chưa liên kết</span>',CLD.h?tm(cl.last):'—',r2)}
+    ${row('🛟','Kho cấp cứu trong trình duyệt <span class="muted" style="font-weight:400">(tự động)</span>','Tool khác dọn bộ nhớ trình duyệt vẫn còn',RESC.ok===false?`<b style="color:var(--seal)">✖ lỗi</b><div style="font-size:12px;color:var(--seal)">${esc(RESC.err)}</div>`:RESC.has?'<b style="color:var(--ok)">● có bản</b>':'<span class="muted">chưa có</span>',tm(RESC.last),'')}
+    </tbody></table></div>
+    <div class="row" style="margin-top:8px;font-size:13px;gap:14px">
+      <span>🔒 Xóa khóa, khóa thi, danh sách thi thử, file mẫu, bản sao lưu, bỏ liên kết, chuyển ổ, dọn bộ nhớ: <b>phải nhập mật khẩu</b>; trước đó tool tự lưu bản cấp cứu.</span>
+      ${DB.rescLast?`<span class="muted">Bản cấp cứu gần nhất: ${fmtDT(DB.rescLast.t)} — ${esc(String(DB.rescLast.label).replace(/^Truoc khi /,'trước khi '))}</span>`:''}
+      ${DRV.h?`<label class="muted" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="stAuto" ${dr.auto===false?'':'checked'}> Tự ghi vào thư mục sau mỗi thay đổi</label>`:''}</div></div>`;
+}
+function storeBind(on){
+  on('stNow',()=>drvBackup('thủ công',true).then(render)); on('stGet',drvPickRestore);
+  on('stLink',()=>drvLink()); on('stAllow',async()=>{ if(await drvPerm(true)){ render(); drvCompare(); } else toast('Chưa được cấp quyền.',4000); });
+  on('stOpen',drvOpen); on('stMove',drvMove); on('stOff',drvUnlink);
+  on('stCLink',cldLink); on('stCAllow',async()=>{ if(await cldPerm(true)){ await drvBackup('đám mây',true); render(); } }); on('stCOff',cldUnlink);
+  if($('#stAuto')) $('#stAuto').onchange=e=>{ DB.drive.auto=e.target.checked; save(); render(); if(e.target.checked) drvSchedule(500); };
+}
+/* ----- cảnh báo nguy hiểm (luôn nói rõ lý do) ----- */
+function dangerList(){
+  const L=[], dr=DB.drive||{}, cl=DB.cloud||{}, newer=(a,b)=>!!a&&(!b||a>b);
+  if(!DRV.h) L.push({lv:'err',t:dr.name?`Mất kết nối thư mục lưu “${dr.name}”${dr.path?' ('+dr.path+')':''} — dữ liệu hiện CHỈ nằm trong trình duyệt.`:'Chưa chọn thư mục lưu trên máy — dữ liệu hiện CHỈ nằm trong trình duyệt.',why:(dr.name?'Trình duyệt không còn nhớ thư mục (bị xóa dữ liệu duyệt web hoặc đang mở trên máy / trình duyệt khác) — chọn lại đúng thư mục đó. ':'')+'Xóa dữ liệu duyệt web, một tool khác cùng địa chỉ dọn bộ nhớ (đã xảy ra ngày 18/12/2026), cài lại Windows hoặc hỏng ổ C là mất toàn bộ học viên, XML, số báo danh.',b:dr.name?'Chọn lại thư mục “'+dr.name+'”…':'Chọn thư mục lưu…',f:()=>drvLink()});
+  else if(DRV.state==='need') L.push({lv:'err',t:`Đang KHÔNG ghi được vào thư mục “${DRV.h.name}”.`,why:'Chrome bắt cho phép lại sau khi mở tool (bảo mật của trình duyệt) — từ lúc mở tool, thay đổi chỉ nằm trong trình duyệt. Khi Chrome hỏi, chọn “Cho phép mọi lần truy cập” (Allow on every visit) để không phải bấm lại.',b:'Cho phép ghi',f:async()=>{ if(await drvPerm(true)){ render(); drvCompare(); } }});
+  else if(dr.err&&newer(dr.errT,dr.last)) L.push({lv:'err',t:`Ghi vào thư mục “${DRV.h.name}” bị lỗi lúc ${fmtDT(dr.errT)}: ${dr.err}`,why:'Thường do ổ đĩa / USB bị rút, thư mục bị đổi tên, xóa hoặc chuyển chỗ, ổ đầy, hoặc file đang bị chương trình khác mở. Thay đổi mới CHƯA có bản trên máy.',b:'Thử ghi lại',f:()=>drvBackup('thử lại',true).then(render)});
+  if(DRV.h&&dr.lost&&!dr.lostOk) L.push({lv:'warn',t:`File dữ liệu trong thư mục “${DRV.h.name}” đã bị xóa từ BÊN NGOÀI tool (phát hiện ${fmtDT(dr.lost)}).`,why:'Có người hoặc chương trình (dọn rác, diệt virus, đồng bộ đám mây) đã xóa file. Tool đã tự ghi lại bản mới nhất — nên kiểm tra thư mục saoluu/ còn đủ không.',b:'Đã biết',f:()=>{ dr.lostOk=true; save(); render(); }});
+  if(!CLD.h&&cl.name) L.push({lv:'warn',t:`Mất liên kết thư mục đám mây “${cl.name}”.`,why:'Trình duyệt đã bị xóa dữ liệu (hoặc mở tool trên máy / trình duyệt khác) nên không còn nhớ thư mục này — đang thiếu bản thứ hai trên mạng.',b:'Chọn lại thư mục đám mây',f:cldLink});
+  if(CLD.h&&CLD.state==='need') L.push({lv:'warn',t:`Thư mục đám mây “${CLD.h.name}” đang tạm dừng.`,why:'Chrome cần cho phép lại. Bản trên máy vẫn ghi bình thường, chỉ thiếu bản thứ hai trên mạng.',b:'Cho phép',f:async()=>{ if(await cldPerm(true)){ drvBackup('đám mây',true).then(render); } }});
+  else if(CLD.h&&cl.err&&newer(cl.errT,cl.last)) L.push({lv:'warn',t:`Ghi thư mục đám mây lỗi lúc ${fmtDT(cl.errT)}: ${cl.err}`,why:'Google Drive / OneDrive trên máy có thể chưa chạy, đã đăng xuất hoặc hết dung lượng. Bản trên máy vẫn còn.',b:'Thử lại',f:()=>drvBackup('thử lại',true).then(render)});
+  if(DRV.h&&DRV.state==='ok'&&dr.auto===false) L.push({lv:'warn',t:'Đang TẮT tự ghi vào thư mục trên máy.',why:'Thay đổi chỉ được ghi ra thư mục khi bấm “Lưu ngay” — quên bấm là thư mục không có bản mới nhất.',b:'Bật lại',f:()=>{ dr.auto=true; save(); render(); drvSchedule(300); }});
+  if(RESC.ok===false) L.push({lv:'warn',t:'Kho cấp cứu trong trình duyệt không ghi được: '+RESC.err,why:'Trình duyệt chặn hoặc ổ C đầy. Thư mục trên máy vẫn là bản chính.'});
+  return L;
+}
+function renderDanger(){
+  const el=$('#danger'); if(!el) return; const L=dangerList();
+  el.innerHTML=L.map((x,i)=>`<div style="display:flex;gap:12px;align-items:center;margin:0 0 10px;padding:10px 14px;border-radius:10px;border:2px solid ${x.lv==='err'?'var(--seal)':'#d99a00'};background:${x.lv==='err'?'#fdecea':'#fff7e0'}">
+    <span style="font-size:22px">${x.lv==='err'?'⛔':'⚠️'}</span><div style="flex:1;font-size:13.5px"><b style="color:${x.lv==='err'?'var(--seal)':'#8a5a00'}">${esc(x.t)}</b><div style="margin-top:2px"><b>Lý do:</b> ${esc(x.why)}</div></div>
+    ${x.b?`<button class="btn ${x.lv==='err'?'pri':''}" data-dz="${i}">${esc(x.b)}</button>`:''}</div>`).join('');
+  el.querySelectorAll('[data-dz]').forEach(b=>b.onclick=()=>L[+b.dataset.dz].f());
+}
+function askFolderFirst(){
+  if(DRV.h||DRV.asked) return; DRV.asked=true;
+  dialog('Chọn nơi lưu dữ liệu (làm 1 lần)',`<div class="note warn">${ic('alert')}<span>Tool chưa có thư mục lưu trên máy — dữ liệu chỉ nằm trong trình duyệt và có thể mất bất cứ lúc nào (xóa lịch sử duyệt web, tool khác dọn bộ nhớ, cài lại Windows).</span></div>
+    <ol style="margin:10px 0 0;padding-left:20px;line-height:1.8;font-size:13.5px"><li>Bấm <b>Chọn thư mục…</b> → nên chọn ổ <b>D</b> (không phải ổ C), tạo thư mục mới, vd <code>D:\\DU_LIEU_TOOLS\\BC1_BC2_SBD</code>.</li>
+    <li>Chrome hỏi quyền → chọn <b>Cho phép mọi lần truy cập</b> (Allow on every visit).</li>
+    <li>Xong. Mỗi thay đổi được ghi vào thư mục sau khoảng 1,5 giây. Thư mục đó đã có dữ liệu cũ → tool hỏi khôi phục.</li></ol>`,
+    [['Để sau',''],['Chọn thư mục…','pri',()=>{ drvLink(); }]]);
 }
 
 /* ================== SAO LƯU: tạo file (mã kiểm tra + mã hóa) ================== */
-async function makeBackupObj(){
-  const _mau={}; for(const id of Object.keys(DB.mau||{})){ try{ const b=await idbGet('mau:'+id); if(b) _mau[id]=b64e(b); }catch(e){} }
-  const _form={}; for(const f of Object.values(DB.forms||{})) for(const x of (f.list||[])){ try{ const b=await idbGet('form:'+x.fid); if(b) _form[x.fid]=b64e(b); }catch(e){} }
-  return {...DB, _ver:APP_VER, _luc:nowIso(), _may:userName(), _mau, _form};
+async function makeBackupObj(src=DB){
+  const _mau={}; for(const id of Object.keys(src.mau||{})){ try{ const b=await idbGet('mau:'+id); if(b) _mau[id]=b64e(b); }catch(e){} }
+  const _form={}; for(const f of Object.values(src.forms||{})) for(const x of (f.list||[])){ try{ const b=await idbGet('form:'+x.fid); if(b) _form[x.fid]=b64e(b); }catch(e){} }
+  return {...src, _ver:APP_VER, _luc:nowIso(), _may:userName(), _mau, _form};
 }
-async function makeBackupText(plain){
-  let s=JSON.stringify(await makeBackupObj());
+async function makeBackupText(plain,src){
+  let s=JSON.stringify(await makeBackupObj(src));
   s=s.slice(0,-1)+`,"_sha":"${await sha256(s)}"}`;
   if(!plain&&DB.sec&&DB.sec.enc){ if(!SEC.key) throw new Error('chưa mở khóa PIN — không mã hóa được bản sao lưu'); s=await encText(s); }
   return s;
@@ -5388,7 +5603,7 @@ async function manualBackup(){
   catch(e){ alert('Không tạo được bản sao lưu: '+e.message); }
 }
 /* ===== NHẬT KÝ SAO LƯU + DUYỆT THƯ MỤC SAO LƯU ===== */
-const BK_KIND={'tai':'Tải về máy','drive-auto':'Tự động vào thư mục Drive','drive-tay':'Bấm “Sao lưu ngay”','thucong':'Lưu bản thủ công vào thư mục','khoiphuc':'Khôi phục','xoa':'Xóa bản sao lưu cũ'};
+const BK_KIND={'tai':'Tải về máy','drive-auto':'Tự động vào thư mục Drive','drive-tay':'Bấm “Sao lưu ngay”','thucong':'Lưu bản thủ công vào thư mục','khoiphuc':'Khôi phục','xoa':'Xóa bản sao lưu cũ','chuyen':'Chuyển dữ liệu sang thư mục khác'};
 function bkLog(kind,file,size,extra){
   DB.bkLog=DB.bkLog||[]; const t=nowIso(), day=new Date().toDateString();
   if(kind==='drive-auto'){ const L=DB.bkLog.slice().reverse().find(x=>x.kind==='drive-auto'&&new Date(x.t).toDateString()===day&&x.folder===(DRV.h&&DRV.h.name));
@@ -5444,7 +5659,7 @@ async function bkFolderFill(){
   el.querySelectorAll('[data-bfh]').forEach(b=>b.onclick=()=>{ const r=el.querySelector(`[data-bfhr="${b.dataset.bfh}"]`); r.classList.toggle('hide'); b.textContent=r.classList.contains('hide')?'Xem file':'Ẩn'; });
   el.querySelectorAll('[data-bfx]').forEach(b=>b.onclick=async()=>{ const n=b.dataset.bfx;
     if(sl.length<=1){ alert('Đây là bản sao lưu duy nhất trong thư mục — không xóa.'); return; }
-    if(!confirm(`Xóa bản sao lưu “${n}” khỏi thư mục?\n(Bản mới nhất ${DRV_MAIN} và các bản khác vẫn còn.)`)) return;
+    if(!(await guardDel(`Xóa bản sao lưu “${n}” khỏi thư mục`,`Bản mới nhất ${DRV_MAIN} và các bản khác vẫn còn.`))) return;
     await drvRemove('saoluu',n); bkLog('xoa','saoluu/'+n,0); writeQuiet(); toast('Đã xóa '+n); bkFolderFill(); });
 }
 function bkLogCard(){
@@ -5512,8 +5727,9 @@ async function restoreFlow(text,src,fromDrive){
   });
 }
 function applyRestore(o,mode,pick,src){
-  snapshot('Trước khi khôi phục từ '+src);
-  const keep={sec:DB.sec,drive:DB.drive,users:DB.users,xlog:DB.xlog,errLog:DB.errLog,_appVer:DB._appVer};
+  snapshot('Trước khi khôi phục từ '+src); rescuePoint('Truoc khi khoi phuc');
+  const meta=x=>x&&x.name?{...x,err:'',lost:'',n:0}:null;   // máy vừa bị xóa dữ liệu: lấy lại tên / đường dẫn thư mục từ bản sao lưu để nhắc chọn lại
+  const keep={sec:DB.sec,drive:(DB.drive&&DB.drive.name)?DB.drive:(meta(o.drive)||DB.drive),cloud:(DB.cloud&&DB.cloud.name)?DB.cloud:(meta(o.cloud)||DB.cloud),users:DB.users,xlog:DB.xlog,errLog:DB.errLog,_appVer:DB._appVer};
   const _mau=o._mau||{}, _form=o._form||{}; ['_ver','_luc','_mau','_form','_may'].forEach(k=>delete o[k]);
   for(const id in _mau) idbSet('mau:'+id,b64d(_mau[id]).buffer).catch(()=>{});
   for(const fid in _form) idbSet('form:'+fid,b64d(_form[fid]).buffer).catch(()=>{});
@@ -5521,7 +5737,7 @@ function applyRestore(o,mode,pick,src){
   const bkKeep=DB.bkLog;
   if(mode==='all'){
     const arc=DB.arc||[];
-    DB=o; Object.assign(DB,{sec:keep.sec,drive:keep.drive,_appVer:keep._appVer,users:[...new Set([...(o.users||[]),...(keep.users||[])])],
+    DB=o; Object.assign(DB,{sec:keep.sec,drive:keep.drive,cloud:keep.cloud,_appVer:keep._appVer,users:[...new Set([...(o.users||[]),...(keep.users||[])])],
       xlog:[...(o.xlog||[]),...(keep.xlog||[]).filter(x=>!(o.xlog||[]).some(y=>y.t===x.t&&y.file===x.file))].slice(-500),
       arc:[...(o.arc||[]),...arc.filter(a=>!(o.arc||[]).some(b=>b.id===a.id))]});
     Object.values(DB.courses).forEach(c=>(c.log=c.log||[]).push(stamp));
@@ -5700,7 +5916,7 @@ async function selfTest(){
     const back=await decWithKey({iv:b64e(iv),data:b64e(ct)},k); if(back!==s) throw new Error('giải mã không khớp'); let wrong=false; try{ await decText({salt,iv:b64e(iv),data:b64e(ct)},'9999'); }catch(e){ wrong=true; } if(!wrong) throw new Error('sai PIN vẫn mở được'); return 'SHA-256 + AES-GCM đúng, sai PIN bị chặn'; });
   await t('Dữ liệu các khóa hợp lệ',()=>{ const E=[]; for(const c of Object.values(DB.courses)){ const seen=new Set(); for(const s of c.students){ if(seen.has(s.cccd)) E.push(`${c.ten}: trùng số định danh ${maskDigits(s.cccd)}`); seen.add(s.cccd); if(!s.ten) E.push(`${c.ten}: có người thiếu họ tên`); } }
     if(E.length) throw new Error(E.slice(0,3).join('; ')); return `${Object.keys(DB.courses).length} khóa, ${Object.values(DB.courses).reduce((t,c)=>t+c.students.length,0)} người — không trùng, không thiếu tên`; });
-  await t('Thư mục Google Drive ghi/đọc được',async()=>{ if(!DRV.h) return {msg:'chưa liên kết (bỏ qua)'}; if(!(await drvPerm(false))) throw new Error('chưa được cấp quyền — bấm “Bật lại sao lưu Drive”');
+  await t('Thư mục lưu trên máy ghi/đọc được',async()=>{ if(!DRV.h) return {msg:'chưa liên kết (bỏ qua)'}; if(!(await drvPerm(false))) throw new Error('chưa được cấp quyền — bấm “Bật lại sao lưu Drive”');
     const v='kiemtra '+nowIso(); await drvWrite('.kiemtra.txt',v); const b=await drvRead('.kiemtra.txt'); await drvRemove('','.kiemtra.txt'); if(b!==v) throw new Error('đọc lại không khớp'); return 'ghi và đọc lại khớp — “'+DRV.h.name+'”'; });
   const ok=R.every(x=>x.ok);
   DB.selftest={t:nowIso(),ok,n:R.length,fail:R.filter(x=>!x.ok).map(x=>x.name),ver:APP_VER,ms:Math.round(performance.now()-T0)}; save();
@@ -5750,7 +5966,7 @@ function vTQ(v){
 function remindSummary(){
   const st=DB.selftest, dr=DB.drive||{};
   return `<div class="card"><h2>Tình trạng dữ liệu</h2><div class="imp" style="margin-top:6px"><table><tbody>
-    <tr><td style="width:220px">Sao lưu Google Drive</td><td>${DRV.state==='ok'?`<span style="color:var(--ok);font-weight:600">${ic('check')} đang tự sao lưu</span> vào “${esc(DRV.h.name)}” — lần cuối ${fmtDT(dr.last)||'chưa có'}${dr.err?` <span style="color:var(--seal)">· lỗi: ${esc(dr.err)}</span>`:''}`:DRV.state==='need'?'<b style="color:var(--amber)">tạm dừng — cần bấm cho phép lại</b>':'<b style="color:var(--seal)">chưa liên kết</b>'}</td></tr>
+    <tr><td style="width:220px">Thư mục lưu trên máy</td><td>${DRV.state==='ok'?`<span style="color:var(--ok);font-weight:600">${ic('check')} đang tự sao lưu</span> vào “${esc(DRV.h.name)}” — lần cuối ${fmtDT(dr.last)||'chưa có'}${dr.err?` <span style="color:var(--seal)">· lỗi: ${esc(dr.err)}</span>`:''}`:DRV.state==='need'?'<b style="color:var(--amber)">tạm dừng — cần bấm cho phép lại</b>':'<b style="color:var(--seal)">chưa chọn — dữ liệu chỉ nằm trong trình duyệt</b>'}</td></tr>
     <tr><td>Sao lưu gần nhất</td><td>${DB.lastBackup?fmtDT(DB.lastBackup):'<b style="color:var(--seal)">chưa có</b>'}</td></tr>
     <tr><td>Mã PIN / mã hóa sao lưu</td><td>${DB.sec?`có PIN${DB.sec.enc?' · bản sao lưu được mã hóa':''}${DB.sec.lock?` · tự khóa sau ${DB.sec.lock} phút`:''}`:'chưa đặt'}</td></tr>
     <tr><td>Tự kiểm tra tool</td><td>${st?`${st.ok?`<span style="color:var(--ok);font-weight:600">${ic('check')} đạt ${st.n}/${st.n}</span>`:`<b style="color:var(--seal)">chưa đạt: ${esc(st.fail.join(', '))}</b>`} — ${fmtDT(st.t)} (v${esc(st.ver)})`:'chưa chạy'}</td></tr>
@@ -5794,21 +6010,7 @@ function personHistory(id){
 async function vDL(v){
   const dr=DB.drive||{}, sec=DB.sec;
   v.innerHTML=`
-  <div class="card"><div class="row"><h2 style="margin:0">Sao lưu Google Drive</h2><span style="flex:1"></span>${DRV.state==='ok'?`<span class="tag gplx">${ic('check')} đang tự sao lưu</span>`:DRV.state==='need'?'<span class="tag tl">tạm dừng</span>':'<span class="tag" style="background:var(--seal-tint);color:var(--seal)">chưa liên kết</span>'}</div>
-   ${DRV.h?`<div style="margin-top:10px;line-height:1.8">Thư mục: <b>${esc(DRV.h.name)}</b>${DRV.noPersist?' <span class="muted">(trình duyệt không nhớ liên kết — mỗi lần mở tool cần chọn lại)</span>':''}<br>
-      Lần ghi cuối: <b>${fmtDT(dr.last)||'chưa có'}</b>${dr.n?` · đã ghi ${dr.n} lần`:''}${dr.err?`<br><span style="color:var(--seal)">Lỗi lần trước (${fmtDT(dr.errT)}): ${esc(dr.err)}</span>`:''}</div>
-      <div class="row" style="margin-top:10px">${DRV.state==='need'?`<button class="btn pri" id="dvAllow">${ic('check')}Cho phép ghi lại vào thư mục</button>`:`<button class="btn pri" id="dvNow">${ic('upload')}Sao lưu ngay</button>`}
-      <button class="btn" id="dvGet">${ic('download')}Lấy dữ liệu từ Drive…</button><button class="btn" id="dvLink">Đổi thư mục</button><button class="btn" id="dvOff" style="color:var(--seal)">Bỏ liên kết</button>
-      <label class="muted" style="display:flex;gap:6px;align-items:center;margin-left:8px"><input type="checkbox" id="dvAuto" ${dr.auto===false?'':'checked'}> Tự sao lưu sau mỗi thay đổi</label></div>`
-   :`<div class="note" style="margin-top:10px">${ic('info')}<span>Tool tự ghi dữ liệu vào một thư mục trong <b>Google Drive</b> của bạn — mỗi thay đổi đều có bản trên mạng, đổi máy / cài lại Windows vẫn lấy lại được.</span></div>
-      <div class="row" style="margin-top:10px"><button class="btn pri" id="dvLink">${ic('upload')}Liên kết thư mục Google Drive…</button></div>`}
-   <details style="margin-top:12px" ${DRV.h?'':'open'}><summary class="muted"><b>Cách cài đặt (làm 1 lần)</b></summary><ol style="margin:8px 0 0;padding-left:20px;line-height:1.85;font-size:13.5px">
-    <li>Cài <b>Google Drive cho máy tính</b> (tải tại google.com/drive/download) và đăng nhập tài khoản Google của bạn. Máy sẽ có ổ <b>Google Drive (G:)</b>.</li>
-    <li>Trong ổ G:, vào <b>My Drive</b> (Drive của tôi), tạo thư mục <b>TOOLS_BC1_BC2_SBD</b>.</li>
-    <li>Bấm <b>Liên kết thư mục Google Drive</b> ở trên → chọn thư mục vừa tạo → <b>Chọn thư mục</b> → Chrome hỏi quyền → <b>Cho phép sửa / Allow on every visit</b>.</li>
-    <li>Xong. Tool tự ghi sau mỗi thay đổi (khoảng 15 giây sau), Google Drive tự đưa lên mạng. Trên máy khác: cài Drive, đăng nhập cùng tài khoản, mở tool, liên kết đúng thư mục đó → tool hỏi khôi phục.</li>
-    <li>Nếu Chrome không nhớ quyền: mỗi lần mở tool, bấm dòng <b>“Drive tạm dừng — bấm để bật”</b> ở góc trái dưới.</li></ol>
-    <div class="muted" style="font-size:12.5px;margin-top:6px">Vì sao không đăng nhập Google ngay trong tool? Tool là một file chạy trên máy (không có địa chỉ web), Google không cho đăng nhập trực tiếp từ file như vậy. Dùng Google Drive cho máy tính là cách chính thức, ổn định — máy mất mạng vẫn ghi, có mạng lại tự đẩy lên.</div></details></div>
+  ${storeCard()}
   ${bkFolderCard()}
   <div class="card"><h2>Sao lưu thủ công & khôi phục</h2>
    <div class="row" style="margin-top:6px"><button class="btn" id="dlBk">${ic('download')}Tải file sao lưu</button><button class="btn" id="dlRs">${ic('upload')}Khôi phục từ file…</button><button class="btn" id="dlUndo">${ic('undo')}Hoàn tác…</button></div>
@@ -5828,12 +6030,11 @@ async function vDL(v){
    <div class="muted" style="font-size:13px;margin-top:8px">Tự kiểm tra: chạy thử sắp xếp, xuất BC1/BC2, form, bảng SBD, mã hóa, bộ nhớ, thư mục Drive bằng dữ liệu giả và đối chiếu kết quả chuẩn — nên bấm sau mỗi lần cập nhật tool. Gói chẩn đoán: thông tin phiên bản, lưu trữ, lỗi gần đây (không có họ tên, CCCD) để gửi khi cần hỗ trợ.</div>
    ${(DB.errLog||[]).length?`<details style="margin-top:8px"><summary class="muted">Lỗi gần đây (${DB.errLog.length})</summary><div style="font-size:12px;max-height:180px;overflow:auto">${DB.errLog.slice().reverse().map(e=>`${fmtDT(e.t)} — ${esc(maskDigits(e.m))}`).join('<br>')}</div></details>`:''}</div>`;
   const on=(id,f)=>{ const el=$('#'+id); if(el) el.onclick=f; };
-  on('dvLink',()=>drvLink()); on('dvNow',()=>drvBackup('thủ công',true)); on('dvAllow',async()=>{ if(await drvPerm(true)){ renderSide(); render(); drvCompare(); } else toast('Chưa được cấp quyền.',4000); });
-  on('dvGet',drvPickRestore); on('dvOff',drvUnlink);
-  if($('#dvAuto')) $('#dvAuto').onchange=e=>{ DB.drive.auto=e.target.checked; save(); if(e.target.checked) drvSchedule(1000); };
+  storeBind(on);
   on('dlBk',manualBackup); on('dlRs',()=>$('#restoreFile').click()); on('dlUndo',()=>askUndo());
   on('bfSave',saveToFolder); on('bfReload',()=>bkFolderFill()); on('bfAllow',async()=>{ if(await drvPerm(true)){ renderSide(); render(); } });
-  on('bfPathSave',()=>{ DB.drive=DB.drive||{}; DB.drive.path=$('#bfPath').value.trim(); save(); render(); toast('Đã lưu đường dẫn thư mục.'); });
+  on('bfPathSave',()=>{ const p=$('#bfPath').value.trim(), nm=DRV.h?DRV.h.name:''; DB.drive=DB.drive||{}; DB.drive.path=p; DB.drive.pathFor=nm; save(); render();
+    if(p&&nm&&p.replace(/[\\\/]+$/,'').split(/[\\\/]/).pop().toLowerCase()!==nm.toLowerCase()) toast(`⚠ Đường dẫn không kết thúc bằng tên thư mục đã chọn “${nm}” — kiểm tra lại cho đúng.`,8000); else toast('Đã lưu đường dẫn thư mục.'); });
   on('bfCopy',async()=>{ const t=$('#bfPath').value.trim()||$('#bfPath').placeholder.replace(/^Ví dụ: /,''); try{ await navigator.clipboard.writeText(t); toast('Đã sao chép: '+t+' — mở File Explorer (Windows + E), dán vào thanh địa chỉ, Enter.',6000); }catch(e){ prompt('Sao chép đường dẫn này:',t); } });
   bkFolderFill();
   on('scSet',pinSetup); on('scOff',pinRemove);
@@ -5909,7 +6110,7 @@ async function bnScan(){
     size:Object.keys(DB.mau||{}).reduce((t,k)=>t+iSize('mau:'+k),0)+Object.keys((DB.tbPoster||{}).img||{}).reduce((t,k)=>t+iSize('tbimg:'+k),0)+iSize('bgsrc')+iSize('bgimg'),
     why:'Nội dung bạn tự đưa vào tool. Ảnh nền đổi / gỡ ở nút Ảnh nền.'});
   const arcNoDrv=(DB.arc||[]).filter(a=>!a.drv);
-  add({id:'k_arc', lv:'keep', name:'Kho hồ sơ — file CHƯA có trên Google Drive', where:'Kho dự phòng', size:arcNoDrv.reduce((t,a)=>t+iSize('arc:'+a.id),0),
+  add({id:'k_arc', lv:'keep', name:'Kho hồ sơ — file CHƯA có trong thư mục lưu', where:'Kho dự phòng', size:arcNoDrv.reduce((t,a)=>t+iSize('arc:'+a.id),0),
     why:`${arcNoDrv.length} file nguyên bản đã nộp / đã nạp — chỉ có trong máy này. Muốn nhẹ máy: liên kết Drive để sao lưu, hoặc đóng gói ZIP ở mục Kho hồ sơ.`});
   add({id:'k_db', lv:'keep', name:'Bản dự phòng của dữ liệu chính', where:'Kho dự phòng', size:iSize('db'), why:'Bản sao tự động — dùng khi bộ nhớ chính bị trống / đầy.'});
   // ---------- CÓ THỂ DỌN ----------
@@ -5926,7 +6127,7 @@ async function bnScan(){
   add({id:'c_xsbd', lv:'clean', name:'XML số báo danh của khóa thi đã thi xong', where:'Dữ liệu chính', size:exX.reduce((t,e)=>t+bnJ(e.xsbd),0), n:exX.length,
     why:exX.map(e=>e.khoaThi).join(', ')+' — chỉ dùng để đối chiếu trước ngày thi.', run:()=>{ exX.forEach(e=>{ delete e.xsbd; }); }});
   const arcDrv=(DB.arc||[]).filter(a=>a.drv&&iSize('arc:'+a.id)>0);
-  add({id:'c_arc', lv:'clean', name:'Kho hồ sơ — bản trong máy của file ĐÃ có trên Google Drive', where:'Kho dự phòng', size:arcDrv.reduce((t,a)=>t+iSize('arc:'+a.id),0), n:arcDrv.length,
+  add({id:'c_arc', lv:'clean', name:'Kho hồ sơ — bản trong trình duyệt của file ĐÃ có trong thư mục lưu', where:'Kho dự phòng', size:arcDrv.reduce((t,a)=>t+iSize('arc:'+a.id),0), n:arcDrv.length,
     why:`${arcDrv.length} file — bản gốc vẫn nằm trong thư mục Drive (saoluu/kho), tool tự lấy lại khi bấm Tải trong Kho hồ sơ (cần liên kết thư mục Drive). Danh mục + mã kiểm tra vẫn giữ.`,
     idbDel:arcDrv.map(a=>'arc:'+a.id)});
   const formOld=[]; Object.entries(DB.forms||{}).forEach(([id,f])=>(f.list||[]).forEach(x=>{ if(x.fid!==f.cur) formOld.push({id,x}); }));
@@ -5994,6 +6195,7 @@ async function bnClean(ids){
       [['Thôi','',()=>fin(false)],['Dọn','pri',()=>fin({bk:$('#bnBk').checked})]]);
     d.addEventListener('close',()=>fin(false),{once:true}); });
   if(!ok) return;
+  if(!(await guardDel('Dọn bộ nhớ: '+L.length+' mục ('+fmtSize(sz)+')',L.map(x=>esc(x.name)).join('; ')))) return;
   if(ok.bk){ await manualBackup(); }
   // 1) dọn trong bộ nhớ + kiểm tra dấu vân tay
   const before=bnPrint(), keepDB=JSON.stringify(DB), keepH=HIST.slice(), post=[];
@@ -6049,9 +6251,11 @@ const HELP={
   xTT:'Excel SBD thi thử, cùng mẫu với mục Số báo danh.', ttDel:'Xóa danh sách thi thử này (không ảnh hưởng dữ liệu khác).',
   xKT:'Xuất toàn bộ lỗi / cảnh báo của khóa này ra Excel để rà soát.', clrConf:'Xóa các ghi chú xung đột khi nạp (sau khi đã xem xong).',
   mocAll:'Tích xong mọi việc trong lịch nộp của khóa.', mocReset:'Bỏ tích mọi việc.', mocEdit:'Sửa tên việc, số ngày trước / sau mốc.',
-  btnBackup:'Lưu 1 bản sao toàn bộ dữ liệu (về máy hoặc thư mục Google Drive đã liên kết).', btnRestore:'Lấy lại dữ liệu từ file sao lưu — xem trước rồi mới áp dụng.',
+  btnBackup:'Lưu 1 bản sao toàn bộ dữ liệu (về máy và thư mục lưu đã chọn).', btnRestore:'Lấy lại dữ liệu từ file sao lưu — xem trước rồi mới áp dụng.',
   dlBk:'Tải file sao lưu về máy.', dlRs:'Khôi phục từ file sao lưu (.json).', dlUndo:'Chọn 1 bản tự lưu trước đó để quay lại.',
-  dvLink:'Chọn thư mục Google Drive trên máy để tool tự sao lưu vào đó.', dvNow:'Sao lưu ngay vào thư mục Drive.', dvGet:'Lấy dữ liệu mới nhất từ thư mục Drive.', dvOff:'Thôi sao lưu vào thư mục Drive.',
+  stNow:'Ghi ngay bản mới nhất vào thư mục trên máy, thư mục đám mây và kho cấp cứu.', stGet:'Chọn bản để lấy lại: bản mới nhất, bản theo ngày, bản cấp cứu (trước mỗi lần xóa), kho cấp cứu trong trình duyệt.',
+  stLink:'Chọn thư mục trên máy để tool tự ghi dữ liệu vào (nên ở ổ D).', stOpen:'Chép đường dẫn thư mục — bấm Windows + R, Ctrl + V, Enter để mở.', stMove:'Chép toàn bộ dữ liệu sang ổ / thư mục khác, kiểm tra từng file rồi mới dọn chỗ cũ (cần mật khẩu).',
+  stOff:'Thôi ghi vào thư mục trên máy (cần mật khẩu).', stCLink:'Chọn thư mục trong ổ Google Drive (G:) / OneDrive trên máy — tool ghi bản thứ hai vào đó.', stCOff:'Thôi ghi vào thư mục đám mây (cần mật khẩu).',
   bfSave:'Lưu 1 bản sao lưu thủ công (đặt tên theo giờ) vào thư mục sao lưu.', bfReload:'Đọc lại danh sách file trong thư mục sao lưu.',
   hsVer:'So mã kiểm tra từng file trong Kho hồ sơ — phát hiện file bị hỏng / sửa.', hsZip:'Đóng gói toàn bộ hồ sơ của khóa thành 1 file ZIP.',
   stRun:'Tool tự chạy thử các chức năng chính và báo kết quả.', delCourse:'Xóa hẳn khóa này (tool tự lưu 1 bản trước khi xóa).',
@@ -6179,7 +6383,7 @@ function vHD(v){
     <li>Mọi file xuất / nạp tự vào <b>Kho hồ sơ</b>; xong khóa bấm <b>Đóng gói ZIP</b> để lưu trữ.</li>
     <li><b>Tổng quan</b> cho thấy mọi khóa đang ở bước nào; <b>Kiểm tra dữ liệu</b> báo lỗi trước khi nộp.</li></ol></div>
   <div class="card"><h2>Giữ dữ liệu an toàn</h2><ul style="line-height:1.8;padding-left:20px">
-    <li>Liên kết <b>Google Drive</b> (mục Dữ liệu & bảo mật) — tool tự sao lưu sau mỗi thay đổi; giữ 30 ngày gần nhất + bản cuối mỗi tháng.</li>
+    <li>Chọn <b>thư mục lưu trên máy</b> (mục Dữ liệu & bảo mật, nên ở ổ D) và nếu có, <b>thư mục đám mây</b> (Google Drive / OneDrive) — tool ghi sau ~1,5 giây mỗi thay đổi; giữ 30 ngày gần nhất + bản cuối mỗi tháng; xóa dữ liệu quan trọng phải nhập mật khẩu.</li>
     <li>Luôn mở tool bằng <b>cùng một trình duyệt Chrome</b> trên máy; đừng dùng chế độ ẩn danh; đừng xóa “dữ liệu trang web” của Chrome.</li>
     <li>Thay bản tool mới: chép đè file .html cũ (giữ đúng tên). Tool tự lưu bản trước khi nâng cấp; bấm <b>Tự kiểm tra tool</b> sau khi thay.</li>
     <li>Đặt <b>mã PIN</b> nếu máy dùng chung — bản sao lưu cũng được mã hóa.</li></ul></div>
@@ -6191,17 +6395,19 @@ function vHD(v){
 
 /* ================== THANH BÊN: người thao tác + Drive ================== */
 function renderSide(){
+  renderDanger();
   const u=$('#userInfo'); if(u) u.innerHTML=`<a href="#" id="userLink" title="Đổi người thao tác">${ic('user')} ${esc(userName()||'Chưa ghi tên người thao tác')}</a>`;
   const d=$('#drvInfo'); if(d){
-    const dr=DB.drive||{};
-    d.innerHTML=DRV.busy?'<span>⟳ Đang ghi Google Drive…</span>'
-      :DRV.state==='ok'?`<a href="#" id="drvGo" title="Xem thư mục sao lưu" style="color:#9be3b5">● Drive: ${dr.err?'<span style="color:#ffb4a8">lỗi — xem mục Dữ liệu</span>':'đã sao lưu '+(dr.last?new Date(dr.last).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'}):'')}</a>`
-      :DRV.state==='need'?'<a href="#" id="drvAsk" style="color:#ffd27a;font-weight:600">⚠ Drive tạm dừng — bấm để bật</a>'
-      :'<a href="#" id="drvGo" style="color:#ffb4a8">⚠ Chưa sao lưu Google Drive</a>';
+    const dr=DB.drive||{}, cl=DB.cloud||{}, hm=x=>x?new Date(x).toLocaleTimeString('vi-VN'):'', bad=o=>o.err&&(!o.last||o.errT>o.last);
+    d.innerHTML=DRV.busy?'<span>⟳ Đang lưu…</span>'
+      :!DRV.h?'<a href="#" id="drvGo" style="color:#ffb4a8;font-weight:600">⛔ Chưa có thư mục lưu trên máy</a>'
+      :DRV.state==='need'?'<a href="#" id="drvAsk" style="color:#ffd27a;font-weight:600">⚠ Chưa ghi vào thư mục — bấm để cho phép</a>'
+      :bad(dr)?'<a href="#" id="drvGo" style="color:#ffb4a8;font-weight:600">⛔ Lỗi ghi thư mục — xem</a>'
+      :`<a href="#" id="drvGo" title="Thư mục “${esc(DRV.h.name)}” — bấm để xem" style="color:#9be3b5">● Đã lưu vào máy ${hm(dr.last)}</a>${CLD.h?(CLD.state==='ok'&&!bad(cl)?` <span style="color:#9be3b5" title="Thư mục đám mây “${esc(CLD.h.name)}”">· ☁ ✓</span>`:' <span style="color:#ffd27a" title="Thư mục đám mây đang dừng / lỗi">· ☁ ⚠</span>'):''}`;
   }
   const ul=$('#userLink'); if(ul) ul.onclick=e=>{ e.preventDefault(); askUser(); };
-  const da=$('#drvAsk'); if(da) da.onclick=async e=>{ e.preventDefault(); if(await drvPerm(true)){ renderSide(); drvCompare(); } };
-  const dg=$('#drvGo'); if(dg) dg.onclick=e=>{ e.preventDefault(); TAB='dl'; render(); setTimeout(()=>{ const c=$('#bkFolder'); if(c) c.scrollIntoView({behavior:'smooth',block:'start'}); },80); };
+  const da=$('#drvAsk'); if(da) da.onclick=async e=>{ e.preventDefault(); if(await drvPerm(true)){ render(); drvCompare(); } };
+  const dg=$('#drvGo'); if(dg) dg.onclick=e=>{ e.preventDefault(); TAB='dl'; render(); setTimeout(()=>{ const c=$('#stCard'); if(c) c.scrollIntoView({behavior:'smooth',block:'start'}); },80); };
 }
 
 /* ================== NÂNG CẤP, KHỞI ĐỘNG ================== */
@@ -6213,14 +6419,16 @@ function preUpgrade(){
   if(old) toast(`Đã nâng cấp từ v${old} lên v${APP_VER} — đã lưu bản trước khi nâng cấp.`,5000);
 }
 function emptyCard(){
-  return `<div class="card" style="border:2px solid var(--brand)"><h2>Tool chưa có dữ liệu</h2><div class="muted">Nếu trước đây đã sao lưu lên Google Drive hoặc có file SAOLUU_….json, lấy lại ngay — đừng nạp lại từ đầu.${/^https?:$/.test(location.protocol)?'<br><b>Đang chuyển từ file TOOLS BC1+BC2+SBD.html trên máy sang web app?</b> Dữ liệu của file đó không tự sang đây: mở file cũ → Dữ liệu &amp; bảo mật → <b>Tải file sao lưu</b> (hoặc liên kết Google Drive), rồi quay lại đây bấm Khôi phục / Lấy dữ liệu từ Google Drive.':''}</div>
-   <div class="row" style="margin-top:10px">${DRV.h?`<button class="btn pri" id="emDrv">${ic('download')}Lấy dữ liệu từ Google Drive</button>`:`<button class="btn pri" id="emLink">${ic('upload')}Liên kết thư mục Google Drive để lấy lại</button>`}<button class="btn" id="emFile">Khôi phục từ file sao lưu…</button></div></div>`;
+  return `<div class="card" style="border:2px solid var(--brand)"><h2>Tool chưa có dữ liệu</h2><div class="muted">Đừng nạp lại từ đầu — lấy lại từ thư mục lưu trên máy, kho cấp cứu trong trình duyệt hoặc file SAOLUU_….json.</div>
+   <div class="row" style="margin-top:10px">${DRV.h?`<button class="btn pri" id="emDrv">${ic('download')}Lấy lại dữ liệu…</button>`:`<button class="btn pri" id="emLink">${ic('upload')}Chọn thư mục lưu để lấy lại</button>`}${RESC.has&&!DRV.h?`<button class="btn" id="emDrv">🛟 Lấy từ kho cấp cứu…</button>`:''}<button class="btn" id="emFile">Khôi phục từ file…</button></div></div>`;
 }
 function bindEmpty(){ const a=$('#emDrv'), b=$('#emLink'), f=$('#emFile'); if(a) a.onclick=drvPickRestore; if(b) b.onclick=()=>drvLink(); if(f) f.onclick=()=>$('#restoreFile').click(); }
 function boot(){
   audReset();
   const go=()=>{ render(); setTimeout(inAppPopup,600);
-    syncStore().then(async()=>{ audReset(); preUpgrade(); await drvLoad(); render(); whenIdle(()=>{ if(!USER) askUser(); }); }); };
+    syncStore().then(async()=>{ audReset(); preUpgrade(); await drvLoad();
+      if(!hasData()){ const t=await opfsRead('moi_nhat.json'), info=t&&await peekBackup(t); if(info&&info.n) await restoreFlow(t,'Kho cấp cứu trong trình duyệt (bản tự động gần nhất)'); }
+      render(); whenIdle(()=>{ if(!USER) askUser(); }); whenIdle(()=>{ if(!DRV.h) askFolderFirst(); }); }); };
   if(DB.sec&&DB.sec.hash) showLock(go); else go();
 }
 
