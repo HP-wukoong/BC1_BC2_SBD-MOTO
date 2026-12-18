@@ -432,6 +432,7 @@ async function syncStore(){
 }
 /* ===== PHIÊN BẢN — mỗi lần sửa tool thì thêm 1 dòng lên đầu ===== */
 const VERSIONS=[
+  ['4.28','18/12/2026',['Khôi phục dữ liệu: nhận thêm file “SaoLuu_du_lieu_tool_khac_….json” (do tool Sổ nhật ký DAT tải về trước khi xóa bộ nhớ dùng chung) — chọn file ở nút Khôi phục từ file, tool lấy đúng dữ liệu của TOOLS BC1+BC2+SBD, xem trước rồi mới ghi']],
   ['4.27','17/12/2026',['Báo cáo 2: nút “Tổng hợp nội dung thi” — xuất “Danh sách <khóa>_TONG_HOP_NOI_DUNG_THI.xlsx” đúng mẫu: gộp thi mới → thi lại → khóa ghép (STT mỗi phần từ 1), Ghi chú như BC2, cột “số” = mã nội dung sát hạch (SH lần đầu 1 · SH lần đầu(H) 8 · SH lại L 2 · SH lại L+H 3 · SH lại H 7) + BẢNG QUY ĐỊNH; chỉ xuất khi đã xuất BC2 và dữ liệu chưa đổi từ lúc đó; tính mã 2 cách và đọc lại file so từng ô',
     'Sửa XML PC-08 → phần 2: thêm nút chọn nhanh “Tổng hợp nội dung thi” (lấy thẳng từ tool, có cột Số)']],
   ['4.26','01/12/2026',['Thông tin khóa: nhập ngày khai giảng → tự điền ngày bế giảng (mặc định 10 ngày, tính cả 2 đầu, vd 24/11 → 03/12); thời gian đào tạo tự đếm từ khai giảng đến bế giảng; nhập ngày sát hạch → tự điền ngày ký BC2 (lùi 10 ngày, vd 21/12 → 11/12). Sửa tay lại ngày bế giảng / ngày ký vẫn được; khóa cũ không tự đổi khi chưa sửa ngày']],
@@ -5185,6 +5186,11 @@ async function peekBackup(text){
 }
 async function parseBackup(text){
   let o; try{ o=JSON.parse(text); }catch(e){ throw new Error('File không đúng định dạng sao lưu của tool.'); }
+  /* File “SaoLuu_du_lieu_tool_khac_….json” do tool khác cùng địa chỉ (Sổ nhật ký DAT) tải về trước khi xóa bộ nhớ:
+     {app:'datso', kind:'foreign-backup', data:{<khóa localStorage>: <chuỗi>}} → lấy đúng khóa dữ liệu của tool này */
+  if(o&&o.kind==='foreign-backup'&&o.data&&typeof o.data==='object'){
+    const raw=o.data[LS]; if(raw==null) throw new Error('File này không chứa dữ liệu của TOOLS BC1+BC2+SBD (không có khóa '+LS+').');
+    try{ o=JSON.parse(raw); }catch(e){ throw new Error('Dữ liệu TOOLS BC1+BC2+SBD trong file bị hỏng, không đọc được.'); } }
   let enc=false;
   if(o&&o._enc){ enc=true; let s=null;
     if(SEC.key&&DB.sec&&o.salt===DB.sec.salt){ try{ s=await decWithKey(o,SEC.key); }catch(e){} }
