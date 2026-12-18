@@ -321,7 +321,7 @@ details summary{cursor:pointer}
   </div>
 </aside>
 <main>
-  <div class="phead"><div><h1 id="pTitle"></h1><p id="pSub"></p></div></div>
+  <div class="phead" style="display:flex;align-items:flex-start;gap:14px"><div style="flex:1;min-width:0"><h1 id="pTitle"></h1><p id="pSub"></p></div><a href="#" id="saveChip" style="flex:none;margin-top:4px;text-decoration:none"></a></div>
   <div id="danger"></div>
   <div id="alerts"></div>
   <div id="view"></div>
@@ -399,7 +399,7 @@ function writeNow(){
   try{ localStorage.setItem(LS,j); STORE.ls=true; }catch(e){ STORE.ls=false; }
   idbSet('db',j).then(()=>{ STORE.idb=true; showStore(); }).catch(()=>{ STORE.idb=false; showStore(); });
   showStore();
-  if(!DRV.quiet) drvSchedule();
+  if(!DRV.quiet){ DRV.pending=true; renderChip(); drvSchedule(); }
 }
 function save(){ clearTimeout(saveT); saveT=setTimeout(()=>{ saveT=null; writeNow(); },250); }
 function showStore(){
@@ -433,6 +433,7 @@ async function syncStore(){
 }
 /* ===== PHIÊN BẢN — mỗi lần sửa tool thì thêm 1 dòng lên đầu ===== */
 const VERSIONS=[
+  ['4.30','18/12/2026',['Tiêu đề mỗi trang có ô trạng thái lưu: ⛔ CHƯA LIÊN KẾT thư mục / ⚠ chưa được ghi (bấm để cho phép) / ● có thay đổi, đang chờ lưu / ⟳ đang lưu / ✓ Vừa lưu xong + giờ (sáng lên vài giây) / ⛔ LƯU LỖI; kèm trạng thái thư mục đám mây. Rê chuột xem giờ lưu cuối từng nơi, bấm để xử lý']],
   ['4.29','18/12/2026',['Nơi lưu dữ liệu (Dữ liệu & bảo mật): 3 nơi ghi song song khoảng 1,5 giây sau MỖI thay đổi — ① thư mục trên máy (bắt buộc, chọn 1 lần; tool tự hỏi khi chưa có), ② thư mục đám mây (thư mục Google Drive / OneDrive trên máy, tùy chọn), ③ kho cấp cứu trong trình duyệt (tool khác cùng địa chỉ dọn localStorage / IndexedDB vẫn không mất). Ghi xong đọc lại kiểm tra cỡ file',
     'Xóa dữ liệu cấp cao phải nhập MẬT KHẨU: xóa khóa, xóa toàn bộ học viên khóa, xóa khóa thi, danh sách thi thử, file mẫu, bản sao lưu, dọn bộ nhớ, bỏ liên kết thư mục, chuyển ổ. Trước mỗi lần, tool tự lưu BẢN CẤP CỨU (kho cấp cứu + thư mục capcuu/)',
     'Nút “⇄ Chuyển sang ổ khác”: chép toàn bộ dữ liệu sang thư mục mới, đọc lại so SHA-256 từng file; đủ và khớp mới đổi sang thư mục mới, rồi mới dọn thư mục cũ (chỉ dọn phần của tool). Lỗi / mất điện giữa chừng: thư mục cũ còn nguyên',
@@ -5063,7 +5064,7 @@ async function drvBackup(why,manual){
     }
     if(ok&&DRV.preUp){ DRV.preUp=null; DRV.preUpText=null; }
   }catch(e){ DB.drive=DB.drive||{}; DB.drive.err=(e&&e.message)||String(e); DB.drive.errT=nowIso(); logErr('Sao lưu: '+DB.drive.err,'drvBackup'); if(manual) toast('Lỗi sao lưu: '+DB.drive.err,6000); }
-  finally{ DRV.busy=false; writeQuiet(); renderSide(); if(DRV.again){ DRV.again=false; drvSchedule(800); } }
+  finally{ DRV.busy=false; if(ok){ DRV.pending=!!DRV.again; DRV.justSaved=Date.now(); setTimeout(renderChip,4200); } writeQuiet(); renderSide(); if(DRV.again){ DRV.again=false; drvSchedule(800); } }
   if(ok&&manual) toast('Đã lưu vào thư mục “'+(DRV.h.name||'')+'”'+(CLD.h&&CLD.state==='ok'?' và thư mục đám mây':'')+'.',4000);
   return ok;
 }
@@ -6115,8 +6116,30 @@ function vHD(v){
 }
 
 /* ================== THANH BÊN: người thao tác + Drive ================== */
+/* ----- ô trạng thái lưu trên tiêu đề: đã liên kết chưa, đang lưu, đã lưu xong ----- */
+function renderChip(){
+  const el=$('#saveChip'); if(!el) return;
+  const dr=DB.drive||{}, cl=DB.cloud||{}, bad=o=>o.err&&(!o.last||o.errT>o.last), hm=x=>x?new Date(x).toLocaleTimeString('vi-VN'):'';
+  const nm=DRV.h?DRV.h.name:'', just=DRV.justSaved&&Date.now()-DRV.justSaved<4000;
+  let c, t;
+  if(!DRV.h){ c=['#fdecea','var(--seal)']; t=`⛔ <b>CHƯA LIÊN KẾT</b> thư mục lưu${dr.name?` “${esc(dr.name)}”`:''} — bấm để chọn`; }
+  else if(DRV.state!=='ok'){ c=['#fff4d6','#8a5a00']; t=`⚠ <b>Chưa được ghi</b> vào “${esc(nm)}” — bấm để cho phép`; }
+  else if(DRV.busy){ c=['#e6f0fb','var(--brand)']; t=`⟳ Đang lưu vào “${esc(nm)}”…`; }
+  else if(bad(dr)){ c=['#fdecea','var(--seal)']; t=`⛔ <b>LƯU LỖI</b> lúc ${hm(dr.errT)} — bấm xem`; }
+  else if(dr.auto===false){ c=['#fff4d6','#8a5a00']; t=`⚠ Đã liên kết “${esc(nm)}” · <b>đang tắt tự lưu</b>${dr.last?' · lưu cuối '+hm(dr.last):''}`; }
+  else if(DRV.pending){ c=['#fff4d6','#8a5a00']; t=`● Đã liên kết “${esc(nm)}” · có thay đổi, đang chờ lưu…`; }
+  else { c=just?['#d8f5e3','var(--ok)']:['#eaf7ef','var(--ok)']; t=`✓ Đã liên kết “${esc(nm)}” · <b>${just?'Vừa lưu xong':'Đã lưu'} ${hm(dr.last)}</b>`; }
+  if(DRV.h&&DRV.state==='ok') t+=CLD.h?(CLD.state==='ok'&&!bad(cl)?' · ☁ đã lưu':' · <span style="color:#8a5a00">☁ đám mây dừng</span>'):(cl.name?' · <span style="color:#8a5a00">☁ mất liên kết</span>':'');
+  el.innerHTML=t;
+  el.style.cssText=`flex:none;margin-top:4px;text-decoration:none;display:inline-block;max-width:460px;padding:7px 12px;border-radius:999px;font-size:13px;line-height:1.35;border:1.5px solid ${c[1]};background:${c[0]};color:${c[1]};transition:background .3s`+(just?';box-shadow:0 0 0 4px rgba(34,160,90,.18)':'');
+  el.title=DRV.h?`Thư mục trên máy: ${nm}${drvPathOf()?' ('+drvPathOf()+')':''} — lưu cuối ${fmtDT(dr.last)||'chưa có'}`+(CLD.h?`\nThư mục đám mây: ${CLD.h.name} — lưu cuối ${fmtDT(cl.last)||'chưa có'}`:'')+(RESC.last?`\nKho cấp cứu: ${fmtDT(RESC.last)}`:''):'Dữ liệu chỉ nằm trong trình duyệt — bấm để chọn thư mục lưu';
+  el.onclick=async e=>{ e.preventDefault();
+    if(!DRV.h) return drvLink();
+    if(DRV.state!=='ok'){ if(await drvPerm(true)){ render(); drvCompare(); } return; }
+    TAB='dl'; render(); setTimeout(()=>{ const x=$('#stCard'); if(x) x.scrollIntoView({behavior:'smooth',block:'start'}); },80); };
+}
 function renderSide(){
-  renderDanger();
+  renderDanger(); renderChip();
   const u=$('#userInfo'); if(u) u.innerHTML=`<a href="#" id="userLink" title="Đổi người thao tác">${ic('user')} ${esc(userName()||'Chưa ghi tên người thao tác')}</a>`;
   const d=$('#drvInfo'); if(d){
     const dr=DB.drive||{}, cl=DB.cloud||{}, hm=x=>x?new Date(x).toLocaleTimeString('vi-VN'):'', bad=o=>o.err&&(!o.last||o.errT>o.last);
