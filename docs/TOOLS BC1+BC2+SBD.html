@@ -712,6 +712,7 @@ async function syncStore(){
 }
 /* ===== PHIÊN BẢN — mỗi lần sửa tool thì thêm 1 dòng lên đầu ===== */
 const VERSIONS=[
+  ['4.31','18/12/2026',['Nút “Khóa mới”: hỏi SỐ KHÓA trước (gợi ý số lớn nhất đang có + 1), tên khóa tự ghép (vd A1m-51) và sửa được; báo ngay nếu trùng tên khóa đã có; Enter để tạo']],
   ['4.30','18/12/2026',['Tiêu đề mỗi trang có ô trạng thái lưu: ⛔ CHƯA LIÊN KẾT thư mục / ⚠ chưa được ghi (bấm để cho phép) / ● có thay đổi, đang chờ lưu / ⟳ đang lưu / ✓ Vừa lưu xong + giờ (sáng lên vài giây) / ⛔ LƯU LỖI; kèm trạng thái thư mục đám mây. Rê chuột xem giờ lưu cuối từng nơi, bấm để xử lý']],
   ['4.29','18/12/2026',['Nơi lưu dữ liệu (Dữ liệu & bảo mật): 3 nơi ghi song song khoảng 1,5 giây sau MỖI thay đổi — ① thư mục trên máy (bắt buộc, chọn 1 lần; tool tự hỏi khi chưa có), ② thư mục đám mây (thư mục Google Drive / OneDrive trên máy, tùy chọn), ③ kho cấp cứu trong trình duyệt (tool khác cùng địa chỉ dọn localStorage / IndexedDB vẫn không mất). Ghi xong đọc lại kiểm tra cỡ file',
     'Xóa dữ liệu cấp cao phải nhập MẬT KHẨU: xóa khóa, xóa toàn bộ học viên khóa, xóa khóa thi, danh sách thi thử, file mẫu, bản sao lưu, dọn bộ nhớ, bỏ liên kết thư mục, chuyển ổ. Trước mỗi lần, tool tự lưu BẢN CẤP CỨU (kho cấp cứu + thư mục capcuu/)',
@@ -6456,12 +6457,33 @@ function boot(){
 }
 
 /* ================== KHỞI ĐỘNG ================== */
+/* Tạo khóa mới: hỏi số khóa trước (gợi ý = số lớn nhất đang có + 1), tên khóa tự ghép theo tiền tố khóa đang mở, không cho trùng tên */
 function newCourse(){
-  const c0=C(); const c=defCourse();
-  for(const k of ['dv1','dv2','giamDoc','noiKy','vanBan','thoiGian','sortMode','inPhuTrach']) c[k]=c0[k];
-  const n=(+c0.soKhoa||0)+1; c.soKhoa=String(n); c.ten=c0.ten.replace(/\d+$/,'')+n; c.maKhoa=''; c.maBC2=''; c.khaiGiang=''; c.beGiang=''; c.ngayKy=''; c.ngaySH='';
-  c.sbd={...c0.sbd,locked:false};
-  DB.courses[c.id]=c; DB.cur=c.id; TAB='cfg'; save(); render(); toast('Đã tạo khóa '+c.ten+' — nhập thông tin khóa.');
+  const c0=C(), pre=(c0.ten||'A1m-').replace(/\d+$/,'')||'A1m-';
+  const nums=Object.values(DB.courses).map(c=>parseInt(c.soKhoa,10)).filter(n=>n>0), sug=(nums.length?Math.max(...nums):0)+1;
+  const d=dialog('Tạo khóa mới',`<div class="grid" style="grid-template-columns:1fr 1fr;gap:12px">
+      <label>Số khóa<input type="text" id="ncSo" inputmode="numeric" value="${sug}" autocomplete="off"></label>
+      <label>Tên khóa <span class="muted" style="font-weight:400">(tự ghép, sửa được)</span><input type="text" id="ncTen" value="${esc(pre+sug)}" autocomplete="off"></label></div>
+    <div id="ncMsg" style="min-height:18px;margin-top:6px;font-size:13px;color:var(--seal)"></div>
+    <div class="muted" style="font-size:12.5px">Đơn vị, giám đốc, nơi ký, văn bản, thời gian đào tạo lấy theo khóa ${esc(c0.ten)}; ngày khai giảng, mã khóa… nhập ở bước sau.</div>`,
+    [['Hủy',''],['Tạo khóa','pri',()=>make()]]);
+  const so=$('#ncSo'), ten=$('#ncTen'), msg=$('#ncMsg'); let tenTay=false;
+  so.oninput=()=>{ if(!tenTay) ten.value=pre+so.value.trim(); msg.textContent=''; };
+  ten.oninput=()=>{ tenTay=true; msg.textContent=''; };
+  const make=()=>{
+    const n=so.value.trim(), t=ten.value.trim();
+    if(!/^\d+$/.test(n)){ msg.textContent='Nhập số khóa bằng chữ số (vd 51).'; so.focus(); return false; }
+    if(!t){ msg.textContent='Chưa có tên khóa.'; ten.focus(); return false; }
+    const dup=Object.values(DB.courses).find(c=>String(c.ten).trim().toLowerCase()===t.toLowerCase());
+    if(dup){ msg.textContent=`Đã có khóa “${dup.ten}” trong tool — chọn số khóa khác, hoặc mở khóa đó ở ô chọn khóa.`; so.focus(); return false; }
+    const c=defCourse();
+    for(const k of ['dv1','dv2','giamDoc','noiKy','vanBan','thoiGian','sortMode','inPhuTrach']) c[k]=c0[k];
+    c.soKhoa=n; c.ten=t; c.maKhoa=''; c.maBC2=''; c.khaiGiang=''; c.beGiang=''; c.ngayKy=''; c.ngaySH='';
+    c.sbd={...c0.sbd,locked:false};
+    DB.courses[c.id]=c; DB.cur=c.id; TAB='cfg'; save(); render(); toast('Đã tạo khóa '+c.ten+' — nhập ngày khai giảng, mã khóa…');
+  };
+  [so,ten].forEach(x=>x.onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); if(make()!==false) d.close(); } });
+  setTimeout(()=>{ so.focus(); so.select(); },60);
 }
 init();
 // đóng tab / tải lại trang ngay sau khi sửa: lưu liền, không đợi 0,25 giây
