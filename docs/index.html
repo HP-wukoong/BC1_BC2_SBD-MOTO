@@ -717,6 +717,7 @@ async function syncStore(){
 }
 /* ===== PHIÊN BẢN — mỗi lần sửa tool thì thêm 1 dòng lên đầu ===== */
 const VERSIONS=[
+  ['4.33','18/12/2026',['Danh sách SBD (cả DS thi Lý thuyết / Hình và bản in): bỏ cột J “Ghi chú” ở bảng thí sinh — bảng dừng ở cột I “Thí sinh ký” (viền đậm bên phải); bảng tổng hợp phía trên giữ nguyên']],
   ['4.32','18/12/2026',['DS bảo lưu: tiêu đề cột D đổi thành “Ngày tháng Sinh” theo mẫu (nội dung vẫn là ngày bảo lưu); cột Ghi chú ghi “SH lại L” thay cho “SH lại LT”']],
   ['4.31','18/12/2026',['Nút “Khóa mới”: hỏi SỐ KHÓA trước (gợi ý số lớn nhất đang có + 1), tên khóa tự ghép (vd A1m-51) và sửa được; báo ngay nếu trùng tên khóa đã có; Enter để tạo']],
   ['4.30','18/12/2026',['Tiêu đề mỗi trang có ô trạng thái lưu: ⛔ CHƯA LIÊN KẾT thư mục / ⚠ chưa được ghi (bấm để cho phép) / ● có thay đổi, đang chờ lưu / ⟳ đang lưu / ✓ Vừa lưu xong + giờ (sáng lên vài giây) / ⛔ LƯU LỖI; kèm trạng thái thư mục đám mây. Rê chuột xem giờ lưu cuối từng nơi, bấm để xử lý']],
@@ -3933,8 +3934,8 @@ function printSBD(ex){
      <tr><td><b>Thi lại</b></td><td>A1</td><td>${st.L}</td><td>${st.H}</td><td></td><td></td><td>${st.LH}</td><td></td><td></td></tr>
      <tr><td><b>Tổng</b></td><td></td><td><b>${st.cLT}</b></td><td><b>${st.cH}</b></td><td></td><td></td><td><b>${st.cLH}</b></td><td></td><td></td></tr></table>
     <div style="height:8px"></div>
-    ${ptab(['SBD','Họ và tên','Số CMT','Ngày tháng Sinh','Hạng','Nội dung sát hạch','Hạng GPLX đã có','Số thăm SH lý thuyết','Thí sinh ký','Ghi chú'],
-      ex.rows.map(r=>({v:[String(r.sbd),r.ten,r.cmt,r.ns,r.hang,r.nd,gplxHang(r)||'','','','']})),['n','t','m','m','m','','m','','',''],[10.29,50.14,17.71,13.86,12.43,20.57,16.57,16,17,12.14])}`);
+    ${ptab(['SBD','Họ và tên','Số CMT','Ngày tháng Sinh','Hạng','Nội dung sát hạch','Hạng GPLX đã có','Số thăm SH lý thuyết','Thí sinh ký'],
+      ex.rows.map(r=>({v:[String(r.sbd),r.ten,r.cmt,r.ns,r.hang,r.nd,gplxHang(r)||'','','']})),['n','t','m','m','m','','m','',''],[10.29,50.14,17.71,13.86,12.43,20.57,16.57,16,17])}`);
 }
 /* ===== Tự điền ngày (Thông tin khóa) — chỉ chạy khi BẠN sửa ô ngày; sửa tay lại sau vẫn được =====
    Khai giảng → bế giảng = khai giảng + 10 ngày tính cả 2 đầu (vd 24/11 → 03/12) · thời gian đào tạo = số ngày từ khai giảng đến bế giảng (tính cả 2 đầu)
@@ -4722,7 +4723,7 @@ function sbdSheet(wb,name,S,R){
   const last=18+R.length;
   const ws=wb.addWorksheet(name.slice(0,31),{pageSetup:{paperSize:9,orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,
     margins:{left:0.44,right:0.17,top:0.27,bottom:0.35,header:0.2,footer:0.2},printTitlesRow:'16:17'}});
-  [10.29,50.14,17.71,13.86,12.43,20.57,16.57,16,17,12.14,13.29].forEach((w,i)=>ws.getColumn(i+1).width=w);
+  [10.29,50.14,17.71,13.86,12.43,20.57,16.57,16,17].forEach((w,i)=>ws.getColumn(i+1).width=w);
   const H={1:18,2:18,3:8.1,4:27,5:23.25,6:23.25,7:23.25,8:23.25,9:23.25,10:38.25,11:38.25,12:23.25,13:23.25,14:23.25,15:18,16:45.75,17:2.25,18:14.25};
   for(const r in H) ws.getRow(+r).height=H[r];
   const M={style:'medium'}, Tn={style:'thin'};
@@ -4751,7 +4752,7 @@ function sbdSheet(wb,name,S,R){
   }
   for(let r=10;r<=14;r++) for(let k=1;k<=9;k++) ws.getRow(r).getCell(k).border={top:M,left:M,bottom:M,right:M};
   // tiêu đề bảng chính
-  const head=['SBD','Họ và tên','Số CMT','Ngày tháng Sinh','Hạng ','Nội dung \nsát hạch','Hạng GPLX\nđã có','Số thăm SH \nlý thuyết','Thí sinh ký','Ghi chú'];
+  const head=['SBD','Họ và tên','Số CMT','Ngày tháng Sinh','Hạng ','Nội dung \nsát hạch','Hạng GPLX\nđã có','Số thăm SH \nlý thuyết','Thí sinh ký'];   // v4.33: bỏ cột J “Ghi chú”
   const FILL={type:'pattern',pattern:'solid',fgColor:{argb:'FFADD8E6'}};
   head.forEach((t,i)=>{ const col=String.fromCharCode(65+i); const c=put(ws,col+'16',t,B14,AC); c.fill=FILL; ws.mergeCells(`${col}16:${col}17`);
     ws.getCell(col+'16').border={top:M,left:M,bottom:M,right:M}; });
@@ -4759,11 +4760,11 @@ function sbdSheet(wb,name,S,R){
   ws.getCell('A18').border={top:M,bottom:M,left:Tn,right:Tn};
   R.forEach((o,i)=>{
     const row=ws.getRow(19+i); row.height=21.95;
-    const vals=[o.SBD,o.HO_TEN,o.CMT,o.NGAY_SINH,o.HANG,o.NOI_DUNG,o.HANG_GPLX,null,null,null];
-    const fonts=[TNR(16,{bold:true}),TNR(16),TNR(14),TNR(14),TNR(14),TNR(14),TNR(14),TNR(10),TNR(12),TNR(11)];
-    const als=[AC,AV,AC,AC,AC,AV,AC,AV,AV,{}];
+    const vals=[o.SBD,o.HO_TEN,o.CMT,o.NGAY_SINH,o.HANG,o.NOI_DUNG,o.HANG_GPLX,null,null];
+    const fonts=[TNR(16,{bold:true}),TNR(16),TNR(14),TNR(14),TNR(14),TNR(14),TNR(14),TNR(10),TNR(12)];
+    const als=[AC,AV,AC,AC,AC,AV,AC,AV,AV];
     vals.forEach((v,j)=>{ const c=row.getCell(j+1); c.value=v; c.font=fonts[j]; c.alignment=als[j];
-      c.border={left:Tn,right:j===9?M:Tn,bottom:Tn,top:i?undefined:Tn}; if(j<=2) c.numFmt='@'; });
+      c.border={left:Tn,right:j===8?M:Tn,bottom:Tn,top:i?undefined:Tn}; if(j<=2) c.numFmt='@'; });
   });
   ws.autoFilter=`A18:I${last}`;
   ws.pageSetup.printArea=`A$1:I$${last}`;
