@@ -334,6 +334,7 @@ details summary{cursor:pointer}
     <div id="status">Dữ liệu lưu trong trình duyệt</div>
     <div id="bkInfo" style="font-size:11.5px;margin-top:3px"></div>
     <div id="drvInfo" style="font-size:11.5px;margin-top:3px"></div>
+    <div id="appInfo" style="font-size:11.5px;margin-top:3px"></div>
     <div id="userInfo" class="uinfo" style="font-size:11.5px;margin-top:3px"></div>
     <div class="acts"><button class="sbtn" id="btnUndo" title="Hoàn tác lần nạp / xóa gần nhất">Hoàn tác</button><button class="sbtn" id="btnBackup">Sao lưu</button><button class="sbtn" id="btnRestore">Khôi phục</button></div>
     <input type="file" id="restoreFile" accept=".json" class="hide">
@@ -674,6 +675,7 @@ const IDBN='TOOLS_BC1_BC2_SBD', IDBS='kv'; let idbP=null;
 function idb(){ if(!idbP) idbP=new Promise((res,rej)=>{ try{ const r=indexedDB.open(IDBN,1);
   r.onupgradeneeded=()=>r.result.createObjectStore(IDBS); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }catch(e){ rej(e); } }); return idbP; }
 async function idbGet(k){ const d=await idb(); return new Promise((res,rej)=>{ const q=d.transaction(IDBS).objectStore(IDBS).get(k); q.onsuccess=()=>res(q.result); q.onerror=()=>rej(q.error); }); }
+async function idbKeys(){ const d=await idb(); return new Promise((res,rej)=>{ const q=d.transaction(IDBS).objectStore(IDBS).getAllKeys(); q.onsuccess=()=>res(q.result||[]); q.onerror=()=>rej(q.error); }); }
 async function idbSet(k,v){ const d=await idb(); return new Promise((res,rej)=>{ const t=d.transaction(IDBS,'readwrite'); t.objectStore(IDBS).put(v,k); t.oncomplete=()=>res(true); t.onerror=()=>rej(t.error); t.onabort=()=>rej(t.error); }); }
 const STORE={ls:null, idb:null, size:0, warned:false};
 let saveT=null;
@@ -698,6 +700,24 @@ function normalizeDB(){
   if(!DB||!DB.courses||!Object.keys(DB.courses).length){ const c=defCourse(); DB={courses:{[c.id]:c},cur:c.id}; }
   if(!DB.courses[DB.cur]) DB.cur=Object.keys(DB.courses)[0];
   if(!DB.mocTpl) DB.mocTpl=JSON.parse(JSON.stringify(MOC_DEFAULT));
+  /* v4.35: bù trường thiếu (file sao lưu cũ, bản cấp cứu, dữ liệu sửa tay) — tránh lỗi cả trang vì thiếu 1 trường */
+  const STU_DEF={srcs:[],biLoai:false,lyDo:'',gcTL:'',phuTrach:'',sbd:'',ten:'',ns:'',dc:'',sk:'',hangHS:'',soGPLX:'',maDK:'',soHS:''};
+  const CRS_DEF={students:[],gplx:{},conflicts:[],log:[],mocDone:{},sbd:{prefix:'',start:1,digits:3,locked:false}};
+  for(const c of Object.values(DB.courses)){
+    for(const [k,v] of Object.entries(CRS_DEF)) if(c[k]==null||Array.isArray(v)!==Array.isArray(c[k])||typeof c[k]!=='object') c[k]=JSON.parse(JSON.stringify(v));
+    c.students=c.students.filter(s=>s&&typeof s==='object');
+    let mx=0; for(const s of c.students) if(+s.ord>mx) mx=+s.ord;
+    if(!(+c.seq>mx)) c.seq=mx+1;
+    for(const s of c.students){
+      for(const [k,v] of Object.entries(STU_DEF)) if(s[k]==null) s[k]=Array.isArray(v)?[]:v;
+      if(!Array.isArray(s.srcs)) s.srcs=[];
+      s.cccd=String(s.cccd??'');
+      if(!(+s.ord>0)) s.ord=c.seq++;
+    }
+  }
+  if(DB.exams!=null&&!Array.isArray(DB.exams)) DB.exams=[];
+  (DB.exams||[]).forEach(e=>{ if(!Array.isArray(e.rows)) e.rows=[]; });
+  if(DB.arc!=null&&!Array.isArray(DB.arc)) DB.arc=[];
   (DB.exams||[]).forEach(e=>e.rows.forEach(r=>{ if(r.cmt==null) r.cmt=r.id||''; if(!r.flags) r.flags=[]; }));
   DB.mocTpl.forEach(m=>{ if(!m.base) m.base='kg'; });
   migrateMoc();
@@ -717,6 +737,14 @@ async function syncStore(){
 }
 /* ===== PHIÊN BẢN — mỗi lần sửa tool thì thêm 1 dòng lên đầu ===== */
 const VERSIONS=[
+  ['4.35','25/12/2026',['Bảng mã nội dung sát hạch gom về MỘT bảng duy nhất (SH lần đầu 1 · (H) 8 · L 2 · L+H 3 · H 7): BC2, PC-08, Tổng hợp nội dung thi, đối chiếu XML SBD, Sửa XML PC-08 đều lấy từ đó; tự kiểm tra tool + bộ kiểm tra bản dựng soát mọi cách tính phải khớp, và mọi nhãn phải có mã ở mục Sửa XML PC-08',
+    'Bộ FILE MẪU CHUẨN (dữ liệu giả, không có dữ liệu thật): mỗi lần nâng cấp tự xuất BC1, BC2, PC-08, DS thí sinh, Tổng hợp nội dung thi, SBD, DS Lý thuyết / Hình, DS bảo lưu rồi so TỪNG Ô (giá trị, ô gộp, font, độ rộng, bộ lọc, vùng in) với mẫu đã duyệt — lệch 1 ô là không cho phát hành',
+    'DS thi lại SH lần đầu: cột “Khóa trước” — người bị đánh loại ở Báo cáo 1 khóa nào (lý do); cảnh báo người không thấy bị loại ở khóa nào (có thể thêm dư); danh sách người bị loại ở khóa trước chưa thấy đăng ký lại (có thể còn thiếu)',
+    'Lấy lại đủ kho hồ sơ + ảnh: ảnh thông báo, ảnh nền nay cũng ghi ra thư mục (anh/); sau khi khôi phục / trình duyệt bị xóa dữ liệu / mở trên máy mới, tool tự nạp ngược kho hồ sơ (kiểm tra mã SHA-256) và ảnh từ thư mục',
+    'Chuẩn hóa dữ liệu lúc mở / khôi phục / hoàn tác: tự bù trường còn thiếu của khóa và học viên — file sao lưu cũ không còn làm lỗi trang',
+    'Mục Số báo danh: nút xuất chia 3 nhóm (① Nộp Hội đồng · ② In / dán / thông báo · ③ Nội bộ), nút sáng là bước cần làm tiếp, file đã xuất có dấu ✓ + giờ',
+    'Cài tool như ỨNG DỤNG (nút ở thanh bên + Dữ liệu & bảo mật): mở cửa sổ riêng, Chrome dễ cho phép ghi thư mục lâu dài',
+    'Báo “Có bản mới” ngay trong tool (kiểm tra khi mở, mỗi 30 phút và khi quay lại tab) — bấm là cập nhật; bản file mở trên máy cũng được báo kèm nút tải bản mới']],
   ['4.34','25/12/2026',['Thi lại “SH lần đầu”: người đã có ở BC1 nhưng bị PC-08 loại (chưa xử lý vi phạm), đăng ký lại vào danh sách thi lại — nội dung mới “SH lần đầu” (BC2 / PC-08 / DS thí sinh ghi SH lần đầu, có GPLX → SH lần đầu(H); bảng tổng hợp mã 1 / 8; Sửa XML PC-08 dùng mã lần đầu)',
     'Sửa XML PC-08 (chọn nhanh danh sách học mới / thi lại / khóa ghép): người SH lần đầu có GPLX nay mang nhãn “Sát hạch H” (mã 8) — trước đây nhãn “SH lần đầu(H)” không khớp bảng mã nên bị bỏ trống',
     'Sau khi nạp DS thi lại, file _LOCTL hoặc XML thi lại: tool báo danh sách người thi lại KHÔNG có nội dung SH lại (đề nghị SH lần đầu) — STT, họ tên, CCCD, hạng, có trong XML thi lại không — để dò số lượng thừa / thiếu; bấm xác nhận để gán. Xem lại bất cứ lúc nào ở nút “DS thi lại SH lần đầu” (mục Báo cáo 2); ô chọn nội dung có thêm “SH lần đầu” (phím D)']],
@@ -1058,7 +1086,19 @@ function normHang(h){
 }
 function upper(s){ return String(s||'').normalize('NFC').trim().replace(/\s+/g,' ').toUpperCase(); }
 /* Nội dung thi lại: mã lưu trong tool → chữ hiển thị / in ra */
-const GC_LABEL={'L':'SH lại LT','H':'SH lại H','L+H':'SH lại LT + H','D':'SH lần đầu'};
+/* ===== BẢNG MÃ NỘI DUNG SÁT HẠCH — NGUỒN DUY NHẤT (v4.35). Mọi nơi (BC2, PC-08, Tổng hợp nội dung thi, đối chiếu XML SBD,
+   Sửa XML PC-08, DS bảo lưu) đều lấy từ bảng này; sửa mã / chữ chỉ sửa ở đây.
+   k: loại · so: mã NOI_DUNG_SH trong XML · bc2: chữ in trên BC2 / PC-08 · ui: chữ hiện trong tool · ndsh: nhãn ở bảng mã của mục Sửa XML PC-08 · gc: ô chọn thi lại */
+const NDT=[
+  {k:'moi', so:1, bc2:'SH lần đầu',    ui:'SH lần đầu',    ndsh:'SH lần đầu L+H', gc:''},
+  {k:'moiH',so:8, bc2:'SH lần đầu(H)', ui:'Sát hạch H',    ndsh:'Sát hạch H',     gc:''},
+  {k:'L',   so:2, bc2:'SH lại L',      ui:'SH lại LT',     ndsh:'SH lại L',       gc:'L'},
+  {k:'LH',  so:3, bc2:'SH lại L+H',    ui:'SH lại LT + H', ndsh:'SH lại L+H',     gc:'L+H'},
+  {k:'H',   so:7, bc2:'SH lại H',      ui:'SH lại H',      ndsh:'SH lại H',       gc:'H'}];
+const NDK=Object.fromEntries(NDT.map(x=>[x.k,x]));
+/* loại nội dung của 1 người: học mới / khóa ghép / thi lại “SH lần đầu” → moi (có GPLX → moiH); thi lại → theo L / H / L+H; chưa chọn → '' */
+function ndCls(s){ if(s.loai!=='tl'||s.gcTL==='D') return String(s.hangHS||s.hangG||'').trim()?'moiH':'moi'; return (NDT.find(x=>x.gc&&x.gc===s.gcTL)||{}).k||''; }
+const GC_LABEL={...Object.fromEntries(NDT.filter(x=>x.gc).map(x=>[x.gc,x.ui])),'D':'SH lần đầu'};
 /* Đọc mọi cách viết: L, LT, H, L+H, LT+H, “SH lại LT + H”… → L / H / L+H
    vtat=true (CHỈ dùng cho cột nội dung của file _LOCTL): nhận thêm V-L / V-H / V-L+H */
 function parseGC(v, vtat){ if(/^(sh)?landau/.test(norm(v).replace(/\s/g,''))) return 'D';   // “SH lần đầu” trong danh sách thi lại (bị loại khóa trước, đăng ký lại)
@@ -1067,7 +1107,7 @@ function parseGC(v, vtat){ if(/^(sh)?landau/.test(norm(v).replace(/\s/g,''))) re
   if(/^lt?\+h$/.test(t)||t==='b') return 'L+H'; if(/^lt?$/.test(t)) return 'L'; if(t==='h') return 'H'; return ''; }
 /* Chữ IN RA trên file (BC2, file PC-08, DS thí sinh, bản in) — theo mẫu PC-08: SH lại L / SH lại H / SH lại L+H.
    Trong giao diện tool vẫn hiện LT / H / LT + H (GC_LABEL) cho dễ chọn. */
-const GC_OUT={'L':'SH lại L','H':'SH lại H','L+H':'SH lại L+H','D':'SH lần đầu'};
+const GC_OUT={...Object.fromEntries(NDT.filter(x=>x.gc).map(x=>[x.gc,x.bc2])),'D':'SH lần đầu'};
 function gcText(s){ return s.loai!=='tl' ? 'SH lần đầu' : (s.gcTL ? GC_OUT[s.gcTL] : 'SH lại'); }   // học mới + khóa ghép = SH lần đầu
 function ageAt(dob, at){ const d=parseVN(dob); if(!d||!at) return null; let a=at.getFullYear()-d.getFullYear(); const m=at.getMonth()-d.getMonth(); if(m<0||(m===0&&at.getDate()<d.getDate())) a--; return a; }
 
@@ -1410,15 +1450,27 @@ function tlDauReport(auto){
   const L=[...D.map(s=>({s,neu:false})),...E.map(s=>({s,neu:true}))].sort((a,b)=>pos.get(a.s.cccd)-pos.get(b.s.cccd));
   const gc=s=>String(s.hangHS||s.hangG||'').trim()?'SH lần đầu(H)':'SH lần đầu';
   const inX=L.filter(x=>xi&&xi.has(x.s.cccd)).length;
+  /* v4.35: dấu vết “bị loại” ở BC1 các khóa khác trong tool — người bị PC-08 loại (chưa xử lý vi phạm) được đánh loại ở BC1 khóa đó */
+  const others=Object.values(DB.courses).filter(k=>k!==c), loaiTruoc=new Map();
+  for(const k of others) for(const st of k.students) if(st.biLoai&&!loaiTruoc.has(st.cccd)) loaiTruoc.set(st.cccd,{k,st});
+  const vet=x=>loaiTruoc.get(x.s.cccd);
+  const khongVet=others.length?L.filter(x=>!vet(x)):[];
+  const nowIds=new Set(c.students.map(x=>x.cccd)), kgC=c.khaiGiang||'';
+  const chuaDK=[...loaiTruoc.values()].filter(v=>!nowIds.has(v.st.cccd)&&(!kgC||!v.k.khaiGiang||v.k.khaiGiang<=kgC)&&!others.some(k=>k!==v.k&&(k.khaiGiang||'')>(v.k.khaiGiang||'')&&k.students.some(y=>y.cccd===v.st.cccd)));
   const d=dialog(`Thi lại ${c.ten} — người ghi chú SH lần đầu`,`<div class="note ${E.length?'warn':'ok'}">${ic(E.length?'alert':'check')}<span>
       Danh sách thi lại có <b>${tl.length}</b> người: <b>${LH.length}</b> có nội dung SH lại (L / H / L+H) · <b style="font-size:15px">${L.length}</b> người <b>SH lần đầu</b>
       ${E.length?` — trong đó <b>${E.length}</b> người <b>chưa có nội dung SH lại</b> (không có trong file _LOCTL), tool đề nghị ghi SH lần đầu`:' (đã xác nhận)'}.</span></div>
     <div class="muted" style="font-size:13px;margin-top:8px">Đây là những người đã có ở Báo cáo 1 nhưng bị PC-08 loại (chưa xử lý vi phạm giao thông), nay đăng ký lại vào danh sách thi lại.
       <b>Dò lại số lượng</b> với danh sách của bạn — thừa thì xóa khỏi danh sách thi lại, thiếu thì nạp / thêm người còn thiếu.</div>
-    <div class="tblwrap" style="margin-top:10px;max-height:380px;overflow:auto"><table style="font-size:13px"><thead><tr><th class="c">#</th><th class="c">STT TL</th><th>Họ và tên</th><th class="c">Số CCCD</th><th class="c">Ngày sinh</th><th class="c">Hạng GPLX</th><th>Ghi chú BC2</th><th class="c">XML thi lại</th><th>Trạng thái</th></tr></thead><tbody>
+    <div class="tblwrap" style="margin-top:10px;max-height:380px;overflow:auto"><table style="font-size:13px"><thead><tr><th class="c">#</th><th class="c">STT TL</th><th>Họ và tên</th><th class="c">Số CCCD</th><th class="c">Ngày sinh</th><th class="c">Hạng GPLX</th><th>Ghi chú BC2</th><th class="c">XML thi lại</th><th>Khóa trước</th><th>Trạng thái</th></tr></thead><tbody>
     ${L.length?L.map((x,i)=>`<tr><td class="c">${i+1}</td><td class="c">${pos.get(x.s.cccd)}</td><td><b>${esc(x.s.ten)}</b></td><td class="c" style="font-family:monospace">${esc(x.s.cccd)}</td><td class="c">${esc(x.s.ns||'')}</td><td class="c">${esc(x.s.hangHS||x.s.hangG||'')}</td><td>${gc(x.s)}</td>
-      <td class="c">${!xi?'<span class="muted">chưa nạp</span>':xi.has(x.s.cccd)?'<b style="color:var(--ok)">✓ có</b>':'<b style="color:var(--seal)">✗ không có</b>'}</td><td>${x.neu?'<b style="color:#b26b00">chưa có nội dung</b>':'<span style="color:var(--ok)">đã xác nhận</span>'}</td></tr>`).join('')
-      :'<tr><td colspan="9" class="muted">Không có ai.</td></tr>'}</tbody></table></div>
+      <td class="c">${!xi?'<span class="muted">chưa nạp</span>':xi.has(x.s.cccd)?'<b style="color:var(--ok)">✓ có</b>':'<b style="color:var(--seal)">✗ không có</b>'}</td>
+      <td style="font-size:12.5px">${vet(x)?`<span style="color:var(--ok)">Bị loại ở <b>${esc(vet(x).k.ten)}</b>${vet(x).st.lyDo?' — '+esc(vet(x).st.lyDo):''}</span>`:others.length?'<span style="color:#b26b00">không thấy bị loại ở khóa nào</span>':'<span class="muted">—</span>'}</td><td>${x.neu?'<b style="color:#b26b00">chưa có nội dung</b>':'<span style="color:var(--ok)">đã xác nhận</span>'}</td></tr>`).join('')
+      :'<tr><td colspan="10" class="muted">Không có ai.</td></tr>'}</tbody></table></div>
+    ${khongVet.length?`<div class="note warn" style="margin-top:8px">${ic('alert')}<span><b>${khongVet.length}</b> người không thấy bị đánh loại ở Báo cáo 1 khóa nào trong tool — nếu không phải người bị PC-08 loại thì có thể đã thêm dư / thiếu nội dung trong file _LOCTL.</span></div>`:''}
+    ${chuaDK.length?`<details style="margin-top:8px"><summary style="cursor:pointer;font-size:13px"><b>${chuaDK.length}</b> người bị loại ở khóa trước, <b>chưa thấy đăng ký lại</b> ở khóa nào sau đó (bấm để xem — có thể còn thiếu)</summary>
+      <div class="tblwrap" style="max-height:220px;overflow:auto;margin-top:6px"><table style="font-size:12.5px"><thead><tr><th>Họ và tên</th><th class="c">Số CCCD</th><th class="c">Ngày sinh</th><th>Bị loại ở</th><th>Lý do</th></tr></thead><tbody>
+      ${chuaDK.map(v=>`<tr><td>${esc(v.st.ten)}</td><td class="c" style="font-family:monospace">${esc(v.st.cccd)}</td><td class="c">${esc(v.st.ns||'')}</td><td>${esc(v.k.ten)}</td><td>${esc(v.st.lyDo||'')}</td></tr>`).join('')}</tbody></table></div></details>`:''}
     ${xi&&L.length&&inX<L.length?`<div class="note warn" style="margin-top:8px">${ic('alert')}<span><b>${L.length-inX}</b> người trong danh sách này <b>không có trong file XML thi lại</b> ${esc(X.code)} — kiểm tra có thêm dư không.</span></div>`:''}
     ${!xi?`<div class="muted" style="font-size:12.5px;margin-top:8px">Chưa nạp file XML thi lại — nạp vào để tool đối chiếu từng người có trong XML không.</div>`:''}`,
     [['Sao chép danh sách','',()=>{ const t=['#\tSTT TL\tHọ và tên\tSố CCCD\tNgày sinh\tHạng GPLX\tGhi chú'].concat(L.map((x,i)=>[i+1,pos.get(x.s.cccd),x.s.ten,x.s.cccd,x.s.ns||'',x.s.hangHS||x.s.hangG||'',gc(x.s)].join('\t'))).join('\r\n');
@@ -1987,8 +2039,8 @@ function examKey(e){ const m=String(e.ngayThi||'').match(/(\d{2})\/(\d{2})\/(\d{
 function examsSorted(){ return (DB.exams||[]).slice().sort((a,b)=>examKey(b).localeCompare(examKey(a))); }
 /* ===== ĐỐI CHIẾU CHÉO: danh sách thi (file GLĐ) ↔ Báo cáo 2 của từng khóa đào tạo =====
    Chỉ so, không sửa gì. Khóa “chính” (≥ một nửa người dự thi của khóa có trong file) thì so cả 2 chiều. */
-const GC2ND={L:'L',H:'H','L+H':'LH'};
-const tlND=s=>s.gcTL==='D'?(String(s.hangHS||s.hangG||'').trim()?'moiH':'moi'):GC2ND[s.gcTL];   // nội dung (theo mã thi) của 1 người thi lại
+const GC2ND=Object.fromEntries(NDT.filter(x=>x.gc).map(x=>[x.gc,x.k]));
+const tlND=s=>ndCls(s)||undefined;   // nội dung (theo mã thi) của 1 người thi lại
 /* CHỈ đối chiếu với KHÓA ĐANG THI (khóa sở hữu danh sách thi này, thường là khóa đang mở) — gồm học mới, thi lại, khóa ghép của khóa đó.
    Không so với khóa cũ: 1 người có thể là học mới ở khóa trước rồi thi lại ở khóa này → so khóa cũ sẽ báo sai nội dung sát hạch. */
 function crossCheck(ex){
@@ -2583,9 +2635,10 @@ function ndshShow(on){
 }
 function ndshLists(c){
   const row=(s,nd)=>({cccd:s.cccd, ten:s.ten, ns:s.ns||'', nd});
-  const tl=tlList(false).map(s=>row(s, s.gcTL==='D'?(bc2GC(s)==='SH lần đầu(H)'?'Sát hạch H':'SH lần đầu L+H'):s.gcTL?GC_OUT[s.gcTL]:'SH lại'));
-  const moi=c.students.filter(s=>s.loai==='moi'&&!s.biLoai).map(s=>row(s, bc2GC(s)==='SH lần đầu(H)'?'Sát hạch H':'SH lần đầu L+H'));
-  const g=gList(false,c).map(s=>row(s, bc2GC(s)==='SH lần đầu(H)'?'Sát hạch H':'SH lần đầu L+H'));
+  const lb=s=>{ const k=ndCls(s); return k?NDK[k].ndsh:'SH lại'; };   // nhãn theo bảng NDT (thi lại chưa chọn nội dung → “SH lại”, mục Sửa XML sẽ báo không rõ mã)
+  const tl=tlList(false).map(s=>row(s, lb(s)));
+  const moi=c.students.filter(s=>s.loai==='moi'&&!s.biLoai).map(s=>row(s, lb(s)));
+  const g=gList(false,c).map(s=>row(s, lb(s)));
   const th=thRows(c).filter(r=>r.so).map(r=>({cccd:r.s.cccd, ten:r.s.ten, ns:r.s.ns||'', nd:TH_NDSH[r.so], so:r.so}));
   return {th:{ten:'Tổng hợp nội dung thi (mới + thi lại'+(gList(false,c).length?' + ghép':'')+')',short:'TONG_HOP',rows:th}, tl:{ten:'Thi lại',short:'TL',rows:tl}, moi:{ten:'Học mới (lần đầu)',short:'Moi',rows:moi}, g:{ten:'Khóa ghép '+(gName(c)||''),short:'G',rows:g}};
 }
@@ -2843,8 +2896,8 @@ async function analyzeXML(file){
     note:`Mã khóa ${code} · ${tenKH} · ${recs.length} người`};
 }
 /* ===== XML SỐ BÁO DANH (file kỳ sát hạch của PC08, vd 52_52507_5250762017.xml) — chỉ để ĐỐI CHIẾU với danh sách SBD (GLĐ) đã nạp ===== */
-const XML_ND={'1':'moi','2':'L','3':'LH','7':'H','8':'moiH'};        // mã NOI_DUNG_SH → loại nội dung (đã đối chiếu với file thật)
-const XML_ND_LB={moi:'SH lần đầu',moiH:'Sát hạch H',L:'SH lại LT',H:'SH lại H',LH:'SH lại LT + H'};
+const XML_ND=Object.fromEntries(NDT.map(x=>[String(x.so),x.k]));        // mã NOI_DUNG_SH → loại nội dung (từ bảng NDT)
+const XML_ND_LB=Object.fromEntries(NDT.map(x=>[x.k,x.ui]));
 function analyzeXmlSbd(t,file){
   const g=(src,tag)=>{ const m=src.match(new RegExp('<'+tag+'>([^<]*)</'+tag+'>')); return m?m[1].trim():''; };
   const ky=(t.match(/<KY_SH>([\s\S]*?)<\/KY_SH>/)||[])[1]||'', d8=v=>/^\d{8}$/.test(v)?v.slice(6)+'/'+v.slice(4,6)+'/'+v.slice(0,4):v;
@@ -3280,8 +3333,8 @@ function vSBD(v){
   <div class="card"><div class="row">
     <h2 style="margin:0">Khóa thi ${esc(ex.khoaThi)}</h2><span class="muted">Ngày thi ${esc(ex.ngayThi||'?')} · nạp từ ${esc(ex.file)}</span>
     <span style="flex:1"></span>
-    <button class="btn loai sm" id="exDel">${ic('trash')}Xóa khóa thi</button>
-    <button class="btn acc" id="xSBD" ${examBad(ex)?'disabled':''}>${ic('download')}Xuất danh sách SBD</button><button class="btn" id="xSBDLT" ${examBad(ex)?'disabled':''} title="File SBD_${esc(asciiName(ex.khoaThi))}_LYTHUYET.xlsx: đủ danh sách, bỏ chọn (ẩn) người “Sát hạch H” và “SH lại H”">${ic('download')}DS thi Lý thuyết (${sbdPartKeep(ex,'LT').filter(Boolean).length})</button><button class="btn" id="xBL" ${examBad(ex)?'disabled':''} title="DS BAOLUU ${esc(C().ten)}_${esc(String(ex.ngayThi||'').replace(/\//g,'-'))}.xlsx: người “Sát hạch H”, “SH lại LT”, “SH lại H” + ngày bảo lưu từ file _LOCTL">${ic('download')}DS bảo lưu (${blRows(ex).length})</button><button class="btn" id="xSBDH" ${examBad(ex)?'disabled':''} title="File SBD_${esc(asciiName(ex.khoaThi))}_HINH.xlsx: đủ danh sách, bỏ chọn (ẩn) người “SH lại LT”">${ic('download')}DS thi Hình (${sbdPartKeep(ex,'H').filter(Boolean).length})</button><button class="btn" id="xGPLX" ${examBad(ex)?'disabled':''} title="Thí sinh có GPLX: số GPLX, ngày cấp, ngày hết hạn (theo file GPLX_<khóa>)">${ic('download')}Xuất DS có GPLX (${ex.rows.filter(r=>gplxHang(r)).length})</button><button class="btn" id="pSBD" ${examBad(ex)?'disabled':''}>${ic('print')}In / PDF</button><button class="btn" id="pdfSBD" ${examBad(ex)?'disabled':''} title="File PDF A4 danh sách SBD để in dán bảng tin (SBD, họ tên, số CMT, ngày sinh, hạng, nội dung)">${ic('download')}PDF dán bảng tin</button><button class="btn" id="tbSBD" ${examBad(ex)?'disabled':''} title="Thông báo kỳ sát hạch — ảnh gửi Zalo / PDF in A4, sửa được mọi nội dung">${ic('bell')}Thông báo (ảnh / PDF)</button></div>
+    <button class="btn loai sm" id="exDel">${ic('trash')}Xóa khóa thi</button></div>
+    ${sbdBar(ex)}
     ${examBad(ex)?`<div class="note warn" style="margin-top:12px;border-color:var(--seal)">${ic('alert')}<span><b>Danh sách này không hợp lệ</b>: nạp từ “${esc(ex.file)}” — không phải file máy chủ phòng thi (tên bắt đầu bằng GLĐ). Không dùng để xuất SBD. Bấm <b>Xóa khóa thi</b> để bỏ.</span></div>`:''}
     ${st.noTool?`<div class="note warn" style="margin-top:12px">${ic('alert')}<span><b>${st.noTool}</b> thí sinh không có trong dữ liệu tool nên chưa biết hạng GPLX đã có — bảng tổng hợp coi như <b>chưa có GPLX</b>. Nạp hồ sơ của các khóa đó (hoặc file GPLX) nếu cần chính xác.</span></div>`:''}
     ${st.unk?`<div class="note warn" style="margin-top:8px">${ic('alert')}<span>${st.unk} dòng có nội dung sát hạch lạ, không đưa vào bảng tổng hợp.</span></div>`:''}
@@ -3959,6 +4012,23 @@ async function exportSBDPdf(ex){
   return true;
 }
 
+/* v4.35: nút xuất mục Số báo danh — chia nhóm theo nơi dùng, đánh dấu file đã xuất (theo nhật ký xuất), làm nổi bước tiếp theo */
+function sbdBar(ex){
+  const bad=examBad(ex)?'disabled':'', a=asciiName(ex.khoaThi), lg=DB.xlog||[];
+  const done=re=>{ for(let i=lg.length-1;i>=0;i--) if(re.test(lg[i].file)) return lg[i].t; return ''; };
+  const esR=t=>t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  const D={xSBD:done(new RegExp('^SBD_'+esR(a)+'\\.xlsx$')), xSBDLT:done(new RegExp('^SBD_'+esR(a)+'_LYTHUYET\\.xlsx$')), xSBDH:done(new RegExp('^SBD_'+esR(a)+'_HINH\\.xlsx$')),
+    xBL:done(new RegExp('^DS BAOLUU '+esR(C().ten)+'_'+esR(String(ex.ngayThi||'').replace(/\//g,'-'))+'\\.xlsx$')), xGPLX:done(new RegExp('^DSGPLX_'+esR(a)+'(_THILAI|_THIMOI)?\\.xlsx$'))};
+  const next=['xSBD','xSBDLT','xSBDH'].find(k=>!D[k]);
+  const B=(id,ico,txt,tip)=>`<button class="btn ${id===next?'acc':''}" id="${id}" ${bad} title="${tip||''}">${ic(ico)}${txt}${D[id]?` <span style="font-size:11.5px;color:var(--ok);font-weight:600" title="Đã xuất lúc ${fmtDT(D[id])}">✓ ${(()=>{ const d=new Date(D[id]); return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+' '+String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0'); })()}</span>`:''}</button>`;
+  const G=(t,sub,btns)=>`<div style="flex:1 1 300px;min-width:260px;border:1px solid var(--line);border-radius:10px;padding:10px 12px"><div style="font-weight:700;font-size:13px">${t} <span class="muted" style="font-weight:400">${sub}</span></div><div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap">${btns}</div></div>`;
+  return `<div class="row" style="margin-top:12px;gap:10px;align-items:stretch;flex-wrap:wrap">
+    ${G('① Nộp Hội đồng sát hạch',next?'— làm lần lượt, nút sáng là bước tiếp theo':'— đã xuất đủ ✓',
+      B('xSBD','download','Danh sách SBD')+B('xSBDLT','download',`DS thi Lý thuyết (${sbdPartKeep(ex,'LT').filter(Boolean).length})`,`File SBD_${esc(a)}_LYTHUYET.xlsx: đủ danh sách, bỏ chọn (ẩn) người “Sát hạch H” và “SH lại H”`)+B('xSBDH','download',`DS thi Hình (${sbdPartKeep(ex,'H').filter(Boolean).length})`,`File SBD_${esc(a)}_HINH.xlsx: đủ danh sách, bỏ chọn (ẩn) người “SH lại LT”`))}
+    ${G('② In · dán bảng tin · thông báo','',B('pSBD','print','In / PDF')+B('pdfSBD','download','PDF dán bảng tin','File PDF A4 danh sách SBD để in dán bảng tin (SBD, họ tên, số CMT, ngày sinh, hạng, nội dung)')+B('tbSBD','bell','Thông báo (ảnh / PDF)','Thông báo kỳ sát hạch — ảnh gửi Zalo / PDF in A4, sửa được mọi nội dung'))}
+    ${G('③ Nội bộ trung tâm','',B('xBL','download',`DS bảo lưu (${blRows(ex).length})`,`DS BAOLUU ${esc(C().ten)}_${esc(String(ex.ngayThi||'').replace(/\//g,'-'))}.xlsx: người “Sát hạch H”, “SH lại LT”, “SH lại H” + ngày bảo lưu từ file _LOCTL`)+B('xGPLX','download',`DS có GPLX (${ex.rows.filter(r=>gplxHang(r)).length})`,'Thí sinh có GPLX: số GPLX, ngày cấp, ngày hết hạn (theo file GPLX_<khóa>)'))}
+  </div>`;
+}
 function sbdCfgGet(){ return DB.sbdCfg=DB.sbdCfg||{dv1:'CÔNG AN TỈNH GIA LAI',dv2:'HỘI ĐỒNG SÁT HẠCH',tai:'CÔNG TY CP ĐÀO TẠO VÀ DỊCH VỤ GTVT BÌNH ĐỊNH'}; }
 function printSBD(ex){
   ex=ex||curExam(); if(!ex||examBad(ex)){ toast('Không có danh sách thi hợp lệ để in.'); return; }
@@ -4685,11 +4755,11 @@ async function exportBC2(){
 /* ===== BẢNG TỔNG HỢP NỘI DUNG THI — Danh sách <khóa>_TONG_HOP_NOI_DUNG_THI.xlsx
    Gộp đúng các dòng của Báo cáo 2 đã xuất: thi mới → thi lại → khóa ghép (STT mỗi phần đánh lại từ 1), cột K = Ghi chú như BC2,
    cột L “số” = mã nội dung sát hạch (dùng đối chiếu / sửa file XML PC-08). Chỉ xuất được khi đã xuất BC2 và dữ liệu chưa đổi từ lúc đó. */
-const TH_SO={'SH lần đầu':1,'SH lần đầu(H)':8,'SH lại L':2,'SH lại L+H':3,'SH lại H':7};
+const TH_SO=Object.fromEntries(NDT.map(x=>[x.bc2,x.so]));
 const TH_BANG=[['SH lần đầu',1],['SH lần đầu(H)',8],['Sát hạch H',8],['SH lại LT',2],['SH lại L+H',3],['SH lại H',7]];   // “BẢNG QUY ĐỊNH” như file mẫu
-const TH_NDSH={1:'SH lần đầu L+H',8:'Sát hạch H',2:'SH lại L',3:'SH lại L+H',7:'SH lại H'};                          // nhãn trong bảng mã của mục Sửa XML PC-08
+const TH_NDSH=Object.fromEntries(NDT.map(x=>[x.so,x.ndsh]));                          // nhãn trong bảng mã của mục Sửa XML PC-08
 /* mã tính lần 2, KHÔNG qua chữ Ghi chú — để đối chiếu chéo */
-function thSo2(s){ if(s.loai!=='tl'||s.gcTL==='D') return String(s.hangHS||s.hangG||'').trim()?8:1; return {'L':2,'L+H':3,'H':7}[s.gcTL]||0; }
+function thSo2(s){ const k=ndCls(s); return k?NDK[k].so:0; }
 function thParts(c){ c=c||C(); const p=[['moi','Thi mới',bc2MoiList()],['tl','Thi lại',tlList(false)]]; const g=gList(false,c); if(g.length) p.push(['g','Khóa ghép '+gName(c),g]); return p.filter(x=>x[2].length); }
 function thRows(c){ const out=[]; for(const [k,lb,L] of thParts(c)) L.forEach((s,i)=>{ const gc=bc2GC(s); out.push({k,lb,s,i,gc,so:TH_SO[gc]||0,so2:thSo2(s)}); }); return out; }
 function thSig(c){ const h=t=>{ let x=0; for(let i=0;i<t.length;i++) x=(x*31+t.charCodeAt(i))|0; return t.length+':'+x; };
@@ -5332,7 +5402,7 @@ const DRV={h:null,state:'none',busy:false,again:false,quiet:false,t:null,preUp:n
 const CLD={h:null,state:'none'};
 const RESC={ok:null,last:'',err:'',has:false};
 const DRV_MAIN='du_lieu_moi_nhat.json', SYNC_MS=1500;
-const TOOL_ITEMS=[DRV_MAIN,'DOC_TOI.txt','saoluu','hoso','capcuu'];   // CHỈ các mục này là của tool — chuyển ổ chỉ chép / dọn đúng các mục này
+const TOOL_ITEMS=[DRV_MAIN,'DOC_TOI.txt','saoluu','hoso','capcuu','anh'];   // CHỈ các mục này là của tool — chuyển ổ chỉ chép / dọn đúng các mục này
 const DEL_HASH='bf719cf031b63cf7128589868fe9860ddbf053497185189b816421e336d7fa79';   // SHA-256 của mật khẩu xóa
 async function fsPerm(T,ask){
   if(!T.h){ T.state='none'; return false; }
@@ -5367,8 +5437,32 @@ async function fsBackupTo(T,key,txt){
   await drvPrune(root);
   const fl=key==='drive'?'drv':'cld';
   for(const a of (DB.arc||[]).filter(a=>!a[fl])){ let b=null; try{ b=await idbGet('arc:'+a.id); }catch(e){} if(b){ await drvWrite(arcPath(a),u8(b),root); a[fl]=1; } }
+  // v4.35: ảnh thông báo + ảnh nền → anh/ (trước đây chỉ nằm trong trình duyệt, xóa dữ liệu trình duyệt là mất)
+  st.anh=st.anh||{};
+  for(const x of anhList()){ const f=anhFile(x.key); if(st.anh[x.key]===x.sig&&await drvFile(f,root)) continue;
+    let b=null; try{ b=await idbGet(x.key); }catch(e){} if(!b) continue; await drvWrite(f,u8(b),root); st.anh[x.key]=x.sig; }
   if((await drvRead('DOC_TOI.txt',root))!==DRV_README) await drvWrite('DOC_TOI.txt',DRV_README,root);
   st.last=nowIso(); st.err=''; st.n=(st.n||0)+1;
+}
+function anhList(){ const L=Object.entries((DB.tbPoster||{}).img||{}).map(([k,v])=>({key:'tbimg:'+k,sig:String((v&&(v.t||v.name))||'1')}));
+  let bg='1'; try{ bg=JSON.stringify(bgLoad()); }catch(e){} L.push({key:'bgsrc',sig:bg},{key:'bgimg',sig:bg}); return L; }
+const anhFile=k=>'anh/'+k.replace(/:/g,'_')+'.bin';
+/* v4.35: lấy lại các file chỉ nằm trong thư mục (kho hồ sơ hoso/, ảnh anh/) vào bộ nhớ trình duyệt khi còn thiếu
+   — sau khi khôi phục, sau khi trình duyệt bị xóa dữ liệu, hoặc mở trên máy mới. Kho hồ sơ kiểm tra lại mã SHA-256. */
+async function fsHeal(root,quiet){
+  if(!root) return {a:0,i:0,bad:0};
+  let keys; try{ keys=new Set(await idbKeys()); }catch(e){ return {a:0,i:0,bad:0}; }
+  let a=0,i=0,bad=0;
+  for(const x of (DB.arc||[])){ if(keys.has('arc:'+x.id)) continue;
+    const b=await drvReadBin(arcPath(x),root); if(!b) continue;
+    if(x.sha&&await sha256(b)!==x.sha){ bad++; continue; }
+    try{ await idbSet('arc:'+x.id,b.slice().buffer); a++; }catch(e){} }
+  for(const x of anhList()){ if(keys.has(x.key)) continue;
+    const b=await drvReadBin(anhFile(x.key),root); if(!b) continue;
+    try{ await idbSet(x.key,b.slice().buffer); i++; }catch(e){} }
+  if(i){ try{ bgApply(); }catch(e){} }
+  if((a||i||bad)&&!quiet) toast(`Đã lấy lại từ thư mục “${root.name}”: ${a} file kho hồ sơ${i?`, ${i} ảnh (thông báo / nền)`:''}${bad?` · ${bad} file hỏng (mã kiểm tra không khớp) — bỏ qua`:''}.`,7000);
+  return {a,i,bad};
 }
 function writeQuiet(){ DRV.quiet=true; try{ writeNow(); }finally{ DRV.quiet=false; } }
 async function drvBackup(why,manual){
@@ -5404,7 +5498,8 @@ const DRV_README=`THƯ MỤC DỮ LIỆU CỦA TOOLS BC1+BC2+SBD — ĐỪNG XÓ
  `du_lieu_moi_nhat.json : toàn bộ dữ liệu tool, tự ghi lại khoảng 1,5 giây sau mỗi thay đổi\r\n`+
  `saoluu/               : bản theo ngày (giữ 30 ngày gần nhất + bản cuối mỗi tháng), bản thủ công, bản trước mỗi lần nâng cấp\r\n`+
  `capcuu/               : bản CẤP CỨU tự lưu ngay trước mỗi thao tác xóa / chuyển dữ liệu (giữ 50 bản gần nhất)\r\n`+
- `hoso/<khóa>/          : nguyên bản các file đã xuất ra và đã nạp vào, theo từng khóa\r\n\r\n`+
+ `hoso/<khóa>/          : nguyên bản các file đã xuất ra và đã nạp vào, theo từng khóa\r\n`+
+ `anh/                  : ảnh thông báo, ảnh nền của tool\r\n\r\n`+
  `Chuyển sang ổ / thư mục khác: dùng nút "Chuyển sang ổ khác" trong tool (Dữ liệu & bảo mật) — tool chép, kiểm tra từng file rồi mới dọn chỗ cũ.\r\n`+
  `Lấy lại dữ liệu (máy khác, cài lại Windows, trình duyệt bị xóa dữ liệu): mở tool → chọn đúng thư mục này → tool hỏi khôi phục.\r\n`+
  `Các file .json có mã kiểm tra SHA-256 — sửa tay sẽ bị cảnh báo là file hỏng.\r\n`;
@@ -5422,7 +5517,7 @@ async function drvLink(handle){
   const remote=await drvRead(DRV_MAIN);
   if(remote){ const info=await peekBackup(remote);
     if(info&&(!hasData()||(info.t||0)>(DB._t||0)+2000)){ await restoreFlow(remote,`thư mục “${h.name}”`,true); render(); return true; } }
-  await drvBackup('liên kết',true); render(); return true;
+  await drvBackup('liên kết',true); fsHeal(h); render(); return true;
 }
 async function cldLink(){
   if(noPicker()) return false;
@@ -5439,7 +5534,7 @@ async function drvLoad(){
   try{ const h=await idbGet('cldHandle'); if(h){ CLD.h=h; await cldPerm(false); } }catch(e){}
   RESC.has=!!(await opfsRead('moi_nhat.json'));
   renderSide();
-  if(DRV.state==='ok') await drvCompare(); else drvSchedule(2000);
+  if(DRV.state==='ok'){ await drvCompare(); fsHeal(DRV.h); } else { drvSchedule(2000); if(CLD.state==='ok') fsHeal(CLD.h); }
 }
 /* lúc mở tool: thư mục có dữ liệu mới hơn (sửa trên máy khác) hoặc tool đang trống → hỏi khôi phục */
 async function drvCompare(){
@@ -5592,12 +5687,14 @@ function storeCard(){
     <div class="row" style="margin-top:8px;font-size:13px;gap:14px">
       <span>🔒 Xóa khóa, khóa thi, danh sách thi thử, file mẫu, bản sao lưu, bỏ liên kết, chuyển ổ, dọn bộ nhớ: <b>phải nhập mật khẩu</b>; trước đó tool tự lưu bản cấp cứu.</span>
       ${DB.rescLast?`<span class="muted">Bản cấp cứu gần nhất: ${fmtDT(DB.rescLast.t)} — ${esc(String(DB.rescLast.label).replace(/^Truoc khi /,'trước khi '))}</span>`:''}
+      ${isApp()?'<span style="color:var(--ok)">▣ Đang chạy như ứng dụng</span>':`<a href="#" id="stApp">⬇ Cài tool như ứng dụng (cửa sổ riêng, ít phải cho phép lại)</a>`}
       ${DRV.h?`<label class="muted" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="stAuto" ${dr.auto===false?'':'checked'}> Tự ghi vào thư mục sau mỗi thay đổi</label>`:''}</div></div>`;
 }
 function storeBind(on){
   on('stNow',()=>drvBackup('thủ công',true).then(render)); on('stGet',drvPickRestore);
   on('stLink',()=>drvLink()); on('stAllow',async()=>{ if(await drvPerm(true)){ render(); drvCompare(); } else toast('Chưa được cấp quyền.',4000); });
   on('stOpen',drvOpen); on('stMove',drvMove); on('stOff',drvUnlink);
+  { const a=$('#stApp'); if(a) a.onclick=e=>{ e.preventDefault(); installApp(); }; }
   on('stCLink',cldLink); on('stCAllow',async()=>{ if(await cldPerm(true)){ await drvBackup('đám mây',true); render(); } }); on('stCOff',cldUnlink);
   if($('#stAuto')) $('#stAuto').onchange=e=>{ DB.drive.auto=e.target.checked; save(); render(); if(e.target.checked) drvSchedule(500); };
 }
@@ -5612,16 +5709,53 @@ function dangerList(){
   if(CLD.h&&CLD.state==='need') L.push({lv:'warn',t:`Thư mục đám mây “${CLD.h.name}” đang tạm dừng.`,why:'Chrome cần cho phép lại. Bản trên máy vẫn ghi bình thường, chỉ thiếu bản thứ hai trên mạng.',b:'Cho phép',f:async()=>{ if(await cldPerm(true)){ drvBackup('đám mây',true).then(render); } }});
   else if(CLD.h&&cl.err&&newer(cl.errT,cl.last)) L.push({lv:'warn',t:`Ghi thư mục đám mây lỗi lúc ${fmtDT(cl.errT)}: ${cl.err}`,why:'Google Drive / OneDrive trên máy có thể chưa chạy, đã đăng xuất hoặc hết dung lượng. Bản trên máy vẫn còn.',b:'Thử lại',f:()=>drvBackup('thử lại',true).then(render)});
   if(DRV.h&&DRV.state==='ok'&&dr.auto===false) L.push({lv:'warn',t:'Đang TẮT tự ghi vào thư mục trên máy.',why:'Thay đổi chỉ được ghi ra thư mục khi bấm “Lưu ngay” — quên bấm là thư mục không có bản mới nhất.',b:'Bật lại',f:()=>{ dr.auto=true; save(); render(); drvSchedule(300); }});
+  if(UPD.v) L.push({lv:'info',t:`Có bản mới v${UPD.v} (đang dùng v${APP_VER}).`,why:/^https?:$/.test(location.protocol)?'Bản mới sửa lỗi / thêm tính năng — dữ liệu giữ nguyên. Bấm “Cập nhật ngay”, tool lưu dữ liệu rồi tải lại.':'Bạn đang mở bản FILE trên máy — tải file bản mới (dữ liệu nằm trong trình duyệt / thư mục lưu, không mất), hoặc dùng bản web luôn tự cập nhật.',b:/^https?:$/.test(location.protocol)?'Cập nhật ngay':'Tải bản mới',f:updApply});
   if(RESC.ok===false) L.push({lv:'warn',t:'Kho cấp cứu trong trình duyệt không ghi được: '+RESC.err,why:'Trình duyệt chặn hoặc ổ C đầy. Thư mục trên máy vẫn là bản chính.'});
   return L;
 }
 function renderDanger(){
   const el=$('#danger'); if(!el) return; const L=dangerList();
-  el.innerHTML=L.map((x,i)=>`<div style="display:flex;gap:12px;align-items:center;margin:0 0 10px;padding:10px 14px;border-radius:10px;border:2px solid ${x.lv==='err'?'var(--seal)':'#d99a00'};background:${x.lv==='err'?'#fdecea':'#fff7e0'}">
-    <span style="font-size:22px">${x.lv==='err'?'⛔':'⚠️'}</span><div style="flex:1;font-size:13.5px"><b style="color:${x.lv==='err'?'var(--seal)':'#8a5a00'}">${esc(x.t)}</b><div style="margin-top:2px"><b>Lý do:</b> ${esc(x.why)}</div></div>
-    ${x.b?`<button class="btn ${x.lv==='err'?'pri':''}" data-dz="${i}">${esc(x.b)}</button>`:''}</div>`).join('');
+  const SK={err:['var(--seal)','#fdecea','⛔','var(--seal)','Lý do'],warn:['#d99a00','#fff7e0','⚠️','#8a5a00','Lý do'],info:['var(--brand)','#e8f1fc','🔄','var(--brand)','Ghi chú']};
+  el.innerHTML=L.map((x,i)=>{ const k=SK[x.lv]||SK.warn; return `<div style="display:flex;gap:12px;align-items:center;margin:0 0 10px;padding:10px 14px;border-radius:10px;border:2px solid ${k[0]};background:${k[1]}">
+    <span style="font-size:22px">${k[2]}</span><div style="flex:1;font-size:13.5px"><b style="color:${k[3]}">${esc(x.t)}</b><div style="margin-top:2px"><b>${k[4]}:</b> ${esc(x.why)}</div></div>
+    ${x.b?`<button class="btn ${x.lv!=='warn'?'pri':''}" data-dz="${i}">${esc(x.b)}</button>`:''}</div>`; }).join('');
   el.querySelectorAll('[data-dz]').forEach(b=>b.onclick=()=>L[+b.dataset.dz].f());
 }
+/* ----- v4.35: cài như ứng dụng ----- */
+const WEB_URL='https://hp-wukoong.github.io/BC1_BC2_SBD-MOTO/';
+let INSTALL_EVT=null;
+const isApp=()=>{ try{ return matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: window-controls-overlay)').matches||!!navigator.standalone; }catch(e){ return false; } };
+window.addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); INSTALL_EVT=e; try{ renderSide(); }catch(x){} });
+window.addEventListener('appinstalled',()=>{ INSTALL_EVT=null; toast('Đã cài tool như ứng dụng — từ giờ mở bằng biểu tượng “BC1 BC2 SBD” trên màn hình / menu Start.',7000); try{ renderSide(); }catch(x){} });
+async function installApp(){
+  if(INSTALL_EVT){ const e=INSTALL_EVT; INSTALL_EVT=null; try{ await e.prompt(); await e.userChoice; }catch(x){} renderSide(); return; }
+  const web=/^https?:$/.test(location.protocol);
+  dialog('Cài tool như ứng dụng',`<div class="muted" style="font-size:13.5px">Cài xong: tool mở trong <b>cửa sổ riêng</b> (biểu tượng trên màn hình / menu Start), không lẫn với các tab web; Chrome cũng dễ cho phép <b>ghi thư mục lưu lâu dài</b> hơn — ít phải bấm “Cho phép” lại.</div>
+    ${web?`<ol style="margin:10px 0 0;padding-left:20px;line-height:1.85;font-size:13.5px">
+      <li><b>Chrome:</b> bấm biểu tượng <b>⊕ / màn hình có mũi tên</b> ở cuối thanh địa chỉ → <b>Cài đặt</b>. Không thấy: menu <b>⋮</b> → <b>Truyền, lưu và chia sẻ</b> → <b>Cài đặt trang dưới dạng ứng dụng</b>.</li>
+      <li><b>Edge:</b> menu <b>…</b> → <b>Ứng dụng</b> → <b>Cài đặt trang web này dưới dạng ứng dụng</b>.</li></ol>`
+    :`<div class="note warn" style="margin-top:10px">${ic('info')}<span>Bạn đang mở <b>bản file</b> trên máy — bản này không cài thành ứng dụng được. Mở <b>bản web</b> rồi cài ở đó (dữ liệu bản web và bản file nằm riêng — dùng nút “Lấy lại dữ liệu…” với cùng thư mục lưu để chuyển sang).</span></div>`}`,
+    web?[['Đóng','pri']]:[['Đóng',''],['Mở bản web','pri',()=>{ window.open(WEB_URL,'_blank'); }]]);
+}
+/* ----- v4.35: báo có bản mới ----- */
+const UPD={v:'',last:0};
+const cmpVer=(a,b)=>{ const A=String(a).split('.').map(Number), B=String(b).split('.').map(Number); for(let i=0;i<Math.max(A.length,B.length);i++){ const d=(A[i]||0)-(B[i]||0); if(d) return d>0?1:-1; } return 0; };
+async function updCheck(force){
+  if(!force&&Date.now()-UPD.last<5*60e3) return; UPD.last=Date.now();
+  try{ const base=/^https?:$/.test(location.protocol)?'./':WEB_URL;
+    const r=await fetch(base+'version.json?t='+Date.now(),{cache:'no-store'}); if(!r.ok) return;
+    const j=await r.json(); const nv=j&&j.v&&cmpVer(j.v,APP_VER)>0?j.v:'';
+    if(nv!==UPD.v){ UPD.v=nv; renderDanger(); } }catch(e){}
+}
+async function updApply(){
+  if(!/^https?:$/.test(location.protocol)){ window.open(WEB_URL+'TOOLS%20BC1%2BBC2%2BSBD.html','_blank'); toast('Đang mở bản file mới — lưu đè lên file cũ trên máy rồi mở lại.',7000); return; }
+  toast('Đang lưu dữ liệu rồi tải bản mới…',4000);
+  try{ if(saveT){ clearTimeout(saveT); saveT=null; writeNow(); } await drvBackup('trước khi cập nhật'); }catch(e){}
+  try{ const rg=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration(); if(rg) await rg.update(); }catch(e){}
+  location.reload();
+}
+setTimeout(()=>updCheck(true),8000); setInterval(()=>updCheck(true),30*60e3);
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') updCheck(false); });
 function askFolderFirst(){
   if(DRV.h||DRV.asked) return; DRV.asked=true;
   dialog('Chọn nơi lưu dữ liệu (làm 1 lần)',`<div class="note warn">${ic('alert')}<span>Tool chưa có thư mục lưu trên máy — dữ liệu chỉ nằm trong trình duyệt và có thể mất bất cứ lúc nào (xóa lịch sử duyệt web, tool khác dọn bộ nhớ, cài lại Windows).</span></div>
@@ -5801,6 +5935,7 @@ function applyRestore(o,mode,pick,src){
   DB.bkLog=[...(bkKeep||[]),...((DB.bkLog||[]).filter(x=>!(bkKeep||[]).some(y=>y.t===x.t&&y.kind===x.kind)))].sort((a,b)=>a.t.localeCompare(b.t)).slice(-300);
   bkLog('khoiphuc',src,0,{mode});
   normalizeDB(); KEYCACHE.clear(); audReset(); pending=[]; SEL.clear(); writeNow(); render();
+  setTimeout(()=>{ if(DRV.state==='ok') fsHeal(DRV.h); else if(CLD.state==='ok') fsHeal(CLD.h); },600);   // lấy lại kho hồ sơ + ảnh từ thư mục
   toast(mode==='all'?'Đã khôi phục toàn bộ dữ liệu.':`Đã khôi phục ${pick.length} khóa.`,5000);
 }
 
@@ -5944,6 +6079,10 @@ async function selfTest(){
     const cg={ten:'TEST-1',soKhoa:'1',thoiGian:10,dv1:'A',dv2:'B',noiKy:'Gia Lai',giamDoc:'X',khaiGiang:'2026-01-01',beGiang:'2026-01-10',ngayKy:'2026-01-11',students:[],
       xml:{g:{code:'K26A9999',ten:'HẠNG A1M-7-G',kg:'2026-01-05',bg:'2026-01-11',tg:7}}};
     if(gName(cg)!=='A1m-7-G'||gSoKhoa(cg)!=='7-G') throw new Error(`tên khóa ghép “${gName(cg)}” / số “${gSoKhoa(cg)}”`);
+    // bảng mã NDT: mọi cách tính phải khớp nhau
+    const P8=[{loai:'moi'},{loai:'moi',hangHS:'B'},{loai:'g',hangG:'A'},{loai:'tl',gcTL:'L'},{loai:'tl',gcTL:'H'},{loai:'tl',gcTL:'L+H'},{loai:'tl',gcTL:'D'},{loai:'tl',gcTL:'D',hangHS:'C'}];
+    for(const p of P8){ const k=ndCls(p), x=NDK[k]; if(!x) throw new Error('không ra loại nội dung cho '+JSON.stringify(p));
+      if(bc2GC(p)!==x.bc2||TH_SO[bc2GC(p)]!==x.so||thSo2(p)!==x.so||XML_ND[String(x.so)]!==k) throw new Error('bảng mã lệch ở '+JSON.stringify(p)); }
     if(gcText({loai:'g',gcTL:'L'})!=='SH lần đầu'||gcText({loai:'moi'})!=='SH lần đầu'||gcText({loai:'tl',gcTL:'H'})!==GC_OUT['H']) throw new Error('nội dung sát hạch sai');
     const S=gScal(cg,3); if(S.THOI_GIAN!=='10'||S.KHAI_GIANG_CHU!=='01 tháng 01 năm 2026'||S.BE_GIANG_CHU!=='10 tháng 01 năm 2026'||S.NGAY_KY_NGAY!=='11'||S.SO_KHOA!=='7-G') throw new Error('tiêu đề sheet khóa ghép không đồng bộ khóa chính');
     const P=stPeople().slice(0,3).map(x=>({...x,loai:'g',biLoai:false})), wb=new ExcelJS.Workbook(); bc2Sheet(wb,gName(cg),S,P.map(bc2Row),false);
@@ -6465,6 +6604,7 @@ function renderChip(){
 }
 function renderSide(){
   renderDanger(); renderChip();
+  { const ai=$('#appInfo'); if(ai){ ai.innerHTML=isApp()?'<span style="color:#9be3b5">▣ Đang chạy như ứng dụng</span>':'<a href="#" id="appGo" style="color:#cfe0ff">⬇ Cài tool như ứng dụng</a>'; const g=$('#appGo'); if(g) g.onclick=e=>{ e.preventDefault(); installApp(); }; } }
   const u=$('#userInfo'); if(u) u.innerHTML=`<a href="#" id="userLink" title="Đổi người thao tác">${ic('user')} ${esc(userName()||'Chưa ghi tên người thao tác')}</a>`;
   const d=$('#drvInfo'); if(d){
     const dr=DB.drive||{}, cl=DB.cloud||{}, hm=x=>x?new Date(x).toLocaleTimeString('vi-VN'):'', bad=o=>o.err&&(!o.last||o.errT>o.last);

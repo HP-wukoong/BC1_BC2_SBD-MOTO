@@ -51,6 +51,7 @@ shutil.copy(P('pwa', 'manifest.webmanifest'), P('docs', 'manifest.webmanifest'))
 for f in os.listdir(P('pwa', 'icons')): shutil.copy(P('pwa', 'icons', f), P('docs', 'icons', f))
 shutil.copy(P('dist', 'TOOLS BC1+BC2+SBD.html'), P('docs', 'TOOLS BC1+BC2+SBD.html'))   # tải bản file từ trang web
 open(P('docs', '.nojekyll'), 'w').close()
+open(P('docs', 'version.json'), 'w', encoding='utf-8').write(json.dumps({'v': ver}))   # tool kiểm tra file này để báo “Có bản mới”
 # 3) Tool Sửa NDSH XML — trang riêng
 open(P('dist', 'Sua_NDSH_XML.html'), 'w', encoding='utf-8').write(nd)
 os.makedirs(P('docs', 'sua-ndsh'))
