@@ -453,6 +453,8 @@ async function syncStore(){
 }
 /* ===== PHIÊN BẢN — mỗi lần sửa tool thì thêm 1 dòng lên đầu ===== */
 const VERSIONS=[
+  ['4.36','25/12/2026',['DS thi lại SH lần đầu: dấu vết “bị loại” ở khóa trước lấy thêm nguồn thứ 2 — người có trong BC2 khóa đó nhưng KHÔNG có trong danh sách SBD khóa thi (bị PC-08 hoặc công ty loại), bên cạnh nguồn đánh loại ở BC1; sao chép danh sách có cột Khóa trước',
+    'Đối chiếu danh sách SBD: người có trong BC2 mà vắng trong danh sách thi được ghi rõ là thường do PC-08 / công ty loại — khóa sau đăng ký lại thì ghi chú SH lần đầu']],
   ['4.35','25/12/2026',['Bảng mã nội dung sát hạch gom về MỘT bảng duy nhất (SH lần đầu 1 · (H) 8 · L 2 · L+H 3 · H 7): BC2, PC-08, Tổng hợp nội dung thi, đối chiếu XML SBD, Sửa XML PC-08 đều lấy từ đó; tự kiểm tra tool + bộ kiểm tra bản dựng soát mọi cách tính phải khớp, và mọi nhãn phải có mã ở mục Sửa XML PC-08',
     'Bộ FILE MẪU CHUẨN (dữ liệu giả, không có dữ liệu thật): mỗi lần nâng cấp tự xuất BC1, BC2, PC-08, DS thí sinh, Tổng hợp nội dung thi, SBD, DS Lý thuyết / Hình, DS bảo lưu rồi so TỪNG Ô (giá trị, ô gộp, font, độ rộng, bộ lọc, vùng in) với mẫu đã duyệt — lệch 1 ô là không cho phát hành',
     'DS thi lại SH lần đầu: cột “Khóa trước” — người bị đánh loại ở Báo cáo 1 khóa nào (lý do); cảnh báo người không thấy bị loại ở khóa nào (có thể thêm dư); danh sách người bị loại ở khóa trước chưa thấy đăng ký lại (có thể còn thiếu)',
@@ -1168,28 +1170,30 @@ function tlDauReport(auto){
   const inX=L.filter(x=>xi&&xi.has(x.s.cccd)).length;
   /* v4.35: dấu vết “bị loại” ở BC1 các khóa khác trong tool — người bị PC-08 loại (chưa xử lý vi phạm) được đánh loại ở BC1 khóa đó */
   const others=Object.values(DB.courses).filter(k=>k!==c), loaiTruoc=new Map();
-  for(const k of others) for(const st of k.students) if(st.biLoai&&!loaiTruoc.has(st.cccd)) loaiTruoc.set(st.cccd,{k,st});
+  for(const k of others) for(const st of k.students) if(st.biLoai&&!loaiTruoc.has(st.cccd)) loaiTruoc.set(st.cccd,{k,st,why:'bc1'});
+  for(const k of others) for(const [id,v] of sbdVang(k)) if(!loaiTruoc.has(id)) loaiTruoc.set(id,{k,st:v.st,why:'sbd',ex:v.ex});   // vắng trong DS SBD (PC-08 / công ty loại)
   const vet=x=>loaiTruoc.get(x.s.cccd);
+  const vetTxt=v=>v.why==='sbd'?`<b>${esc(v.k.ten)}</b>: có trong BC2 nhưng <b>không có trong DS SBD</b> ${esc(v.ex.khoaThi)} (PC-08 / công ty loại)`:`Bị loại ở BC1 <b>${esc(v.k.ten)}</b>${v.st.lyDo?' — '+esc(v.st.lyDo):''}`;
   const khongVet=others.length?L.filter(x=>!vet(x)):[];
   const nowIds=new Set(c.students.map(x=>x.cccd)), kgC=c.khaiGiang||'';
   const chuaDK=[...loaiTruoc.values()].filter(v=>!nowIds.has(v.st.cccd)&&(!kgC||!v.k.khaiGiang||v.k.khaiGiang<=kgC)&&!others.some(k=>k!==v.k&&(k.khaiGiang||'')>(v.k.khaiGiang||'')&&k.students.some(y=>y.cccd===v.st.cccd)));
   const d=dialog(`Thi lại ${c.ten} — người ghi chú SH lần đầu`,`<div class="note ${E.length?'warn':'ok'}">${ic(E.length?'alert':'check')}<span>
       Danh sách thi lại có <b>${tl.length}</b> người: <b>${LH.length}</b> có nội dung SH lại (L / H / L+H) · <b style="font-size:15px">${L.length}</b> người <b>SH lần đầu</b>
       ${E.length?` — trong đó <b>${E.length}</b> người <b>chưa có nội dung SH lại</b> (không có trong file _LOCTL), tool đề nghị ghi SH lần đầu`:' (đã xác nhận)'}.</span></div>
-    <div class="muted" style="font-size:13px;margin-top:8px">Đây là những người đã có ở Báo cáo 1 nhưng bị PC-08 loại (chưa xử lý vi phạm giao thông), nay đăng ký lại vào danh sách thi lại.
+    <div class="muted" style="font-size:13px;margin-top:8px">Đây là những người đã có ở khóa trước nhưng bị loại (PC-08 tra cứu vi phạm, hoặc công ty — trụ sở Quy Nhơn — loại), nay đăng ký lại vào danh sách thi lại.
       <b>Dò lại số lượng</b> với danh sách của bạn — thừa thì xóa khỏi danh sách thi lại, thiếu thì nạp / thêm người còn thiếu.</div>
     <div class="tblwrap" style="margin-top:10px;max-height:380px;overflow:auto"><table style="font-size:13px"><thead><tr><th class="c">#</th><th class="c">STT TL</th><th>Họ và tên</th><th class="c">Số CCCD</th><th class="c">Ngày sinh</th><th class="c">Hạng GPLX</th><th>Ghi chú BC2</th><th class="c">XML thi lại</th><th>Khóa trước</th><th>Trạng thái</th></tr></thead><tbody>
     ${L.length?L.map((x,i)=>`<tr><td class="c">${i+1}</td><td class="c">${pos.get(x.s.cccd)}</td><td><b>${esc(x.s.ten)}</b></td><td class="c" style="font-family:monospace">${esc(x.s.cccd)}</td><td class="c">${esc(x.s.ns||'')}</td><td class="c">${esc(x.s.hangHS||x.s.hangG||'')}</td><td>${gc(x.s)}</td>
       <td class="c">${!xi?'<span class="muted">chưa nạp</span>':xi.has(x.s.cccd)?'<b style="color:var(--ok)">✓ có</b>':'<b style="color:var(--seal)">✗ không có</b>'}</td>
-      <td style="font-size:12.5px">${vet(x)?`<span style="color:var(--ok)">Bị loại ở <b>${esc(vet(x).k.ten)}</b>${vet(x).st.lyDo?' — '+esc(vet(x).st.lyDo):''}</span>`:others.length?'<span style="color:#b26b00">không thấy bị loại ở khóa nào</span>':'<span class="muted">—</span>'}</td><td>${x.neu?'<b style="color:#b26b00">chưa có nội dung</b>':'<span style="color:var(--ok)">đã xác nhận</span>'}</td></tr>`).join('')
+      <td style="font-size:12.5px">${vet(x)?`<span style="color:var(--ok)">${vetTxt(vet(x))}</span>`:others.length?'<span style="color:#b26b00">không thấy bị loại ở khóa nào</span>':'<span class="muted">—</span>'}</td><td>${x.neu?'<b style="color:#b26b00">chưa có nội dung</b>':'<span style="color:var(--ok)">đã xác nhận</span>'}</td></tr>`).join('')
       :'<tr><td colspan="10" class="muted">Không có ai.</td></tr>'}</tbody></table></div>
-    ${khongVet.length?`<div class="note warn" style="margin-top:8px">${ic('alert')}<span><b>${khongVet.length}</b> người không thấy bị đánh loại ở Báo cáo 1 khóa nào trong tool — nếu không phải người bị PC-08 loại thì có thể đã thêm dư / thiếu nội dung trong file _LOCTL.</span></div>`:''}
+    ${khongVet.length?`<div class="note warn" style="margin-top:8px">${ic('alert')}<span><b>${khongVet.length}</b> người không thấy dấu vết bị loại ở khóa nào trong tool (không bị đánh loại ở BC1, không vắng trong DS SBD) — nếu không phải người bị PC-08 loại thì có thể đã thêm dư / thiếu nội dung trong file _LOCTL.</span></div>`:''}
     ${chuaDK.length?`<details style="margin-top:8px"><summary style="cursor:pointer;font-size:13px"><b>${chuaDK.length}</b> người bị loại ở khóa trước, <b>chưa thấy đăng ký lại</b> ở khóa nào sau đó (bấm để xem — có thể còn thiếu)</summary>
-      <div class="tblwrap" style="max-height:220px;overflow:auto;margin-top:6px"><table style="font-size:12.5px"><thead><tr><th>Họ và tên</th><th class="c">Số CCCD</th><th class="c">Ngày sinh</th><th>Bị loại ở</th><th>Lý do</th></tr></thead><tbody>
-      ${chuaDK.map(v=>`<tr><td>${esc(v.st.ten)}</td><td class="c" style="font-family:monospace">${esc(v.st.cccd)}</td><td class="c">${esc(v.st.ns||'')}</td><td>${esc(v.k.ten)}</td><td>${esc(v.st.lyDo||'')}</td></tr>`).join('')}</tbody></table></div></details>`:''}
+      <div class="tblwrap" style="max-height:220px;overflow:auto;margin-top:6px"><table style="font-size:12.5px"><thead><tr><th>Họ và tên</th><th class="c">Số CCCD</th><th class="c">Ngày sinh</th><th>Bị loại ở</th><th>Dấu vết / lý do</th></tr></thead><tbody>
+      ${chuaDK.map(v=>`<tr><td>${esc(v.st.ten)}</td><td class="c" style="font-family:monospace">${esc(v.st.cccd)}</td><td class="c">${esc(v.st.ns||'')}</td><td>${esc(v.k.ten)}</td><td>${v.why==='sbd'?'Vắng trong DS SBD '+esc(v.ex.khoaThi):'Đánh loại ở BC1'+(v.st.lyDo?' — '+esc(v.st.lyDo):'')}</td></tr>`).join('')}</tbody></table></div></details>`:''}
     ${xi&&L.length&&inX<L.length?`<div class="note warn" style="margin-top:8px">${ic('alert')}<span><b>${L.length-inX}</b> người trong danh sách này <b>không có trong file XML thi lại</b> ${esc(X.code)} — kiểm tra có thêm dư không.</span></div>`:''}
     ${!xi?`<div class="muted" style="font-size:12.5px;margin-top:8px">Chưa nạp file XML thi lại — nạp vào để tool đối chiếu từng người có trong XML không.</div>`:''}`,
-    [['Sao chép danh sách','',()=>{ const t=['#\tSTT TL\tHọ và tên\tSố CCCD\tNgày sinh\tHạng GPLX\tGhi chú'].concat(L.map((x,i)=>[i+1,pos.get(x.s.cccd),x.s.ten,x.s.cccd,x.s.ns||'',x.s.hangHS||x.s.hangG||'',gc(x.s)].join('\t'))).join('\r\n');
+    [['Sao chép danh sách','',()=>{ const t=['#\tSTT TL\tHọ và tên\tSố CCCD\tNgày sinh\tHạng GPLX\tGhi chú\tKhóa trước'].concat(L.map((x,i)=>[i+1,pos.get(x.s.cccd),x.s.ten,x.s.cccd,x.s.ns||'',x.s.hangHS||x.s.hangG||'',gc(x.s),vet(x)?(vet(x).why==='sbd'?vet(x).k.ten+': vắng DS SBD '+vet(x).ex.khoaThi:'Loại BC1 '+vet(x).k.ten+(vet(x).st.lyDo?' — '+vet(x).st.lyDo:'')):''].join('\t'))).join('\r\n');
         navigator.clipboard.writeText(t).then(()=>toast('Đã chép '+L.length+' người — dán vào Excel để dò.',4000),()=>toast('Không chép được.',4000)); return false; }],
      ['Để sau',''],
      ...(E.length?[[`Xác nhận ${E.length} người là SH lần đầu`,'pri',()=>{ snapshot('Gán SH lần đầu cho '+E.length+' người thi lại'); audCtx('Gán SH lần đầu (thi lại)','Báo cáo 2');
@@ -1759,6 +1763,14 @@ const GC2ND=Object.fromEntries(NDT.filter(x=>x.gc).map(x=>[x.gc,x.k]));
 const tlND=s=>ndCls(s)||undefined;   // nội dung (theo mã thi) của 1 người thi lại
 /* CHỈ đối chiếu với KHÓA ĐANG THI (khóa sở hữu danh sách thi này, thường là khóa đang mở) — gồm học mới, thi lại, khóa ghép của khóa đó.
    Không so với khóa cũ: 1 người có thể là học mới ở khóa trước rồi thi lại ở khóa này → so khóa cũ sẽ báo sai nội dung sát hạch. */
+/* v4.36: người có trong Báo cáo 2 của khóa k (học mới / thi lại / khóa ghép, chưa đánh loại) nhưng KHÔNG có trong danh sách SBD
+   khóa thi của khóa đó, và cũng không có ở khóa thi nào khác → bị loại khi PC-08 tra cứu vi phạm hoặc công ty (trụ sở) loại */
+function sbdVang(k){
+  const out=new Map(), own=examOwners(), E=(DB.exams||[]).filter(e=>own.get(e)===k&&!examBad(e)); if(!E.length) return out;
+  const inAny=new Set((DB.exams||[]).flatMap(e=>e.rows.map(r=>r.id)));
+  for(const st of k.students) if(!st.biLoai&&!inAny.has(st.cccd)) out.set(st.cccd,{st,ex:E[0]});
+  return out;
+}
 function crossCheck(ex){
   const byC={}, E=[], W=[];
   const own=examOwners().get(ex)||C(), map=new Map(own.students.map(s=>[s.cccd,s]));
@@ -1808,7 +1820,7 @@ function crossHtml(ex){
           <td class="c">${ok?`<span class="tag gplx">${ic('check')} khớp</span>`:'<span class="tag" style="background:var(--seal-tint);color:var(--seal)">cần xem</span>'}</td></tr>`).join('')}</tbody></table></div>`:''}
       ${R.loai.length?`<div class="lv-err" style="font-weight:600;margin-top:4px">${R.loai.length} người đã bị loại vẫn có tên thi</div>${lst(R.loai,'lv-err')}`:''}
       ${R.nd.length?`<div class="lv-err" style="font-weight:600;margin-top:4px">${R.nd.length} người khác nội dung sát hạch</div>${lst(R.nd,'lv-err')}`:''}
-      ${R.missing.length?`<div class="lv-warn" style="font-weight:600;margin-top:4px">${R.missing.length} người có trong BC2 nhưng không có trong danh sách thi này</div>${lst(R.missing,'lv-warn')}`:''}
+      ${R.missing.length?`<div class="lv-warn" style="font-weight:600;margin-top:4px">${R.missing.length} người có trong BC2 nhưng không có trong danh sách thi này</div>${lst(R.missing,'lv-warn')}<div class="muted" style="font-size:12.5px;margin:4px 0 0 4px">Thường là người bị loại khi PC-08 tra cứu vi phạm hoặc bị công ty (trụ sở Quy Nhơn) loại. Tool ghi nhớ: khóa sau họ đăng ký lại vào danh sách thi lại thì ghi chú <b>SH lần đầu</b> (xem nút “DS thi lại SH lần đầu” ở mục Báo cáo 2).</div>`:''}
     </div>`).join('')}${prevHtml}</div>`;
 }
 function examCourses(e){ const m={}; e.rows.forEach(r=>{ const f=findPerson(r.id); const k=f?f.c.ten:'—'; m[k]=(m[k]||0)+1; }); return m; }
