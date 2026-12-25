@@ -712,6 +712,9 @@ async function syncStore(){
 }
 /* ===== PHIÊN BẢN — mỗi lần sửa tool thì thêm 1 dòng lên đầu ===== */
 const VERSIONS=[
+  ['4.34','25/12/2026',['Thi lại “SH lần đầu”: người đã có ở BC1 nhưng bị PC-08 loại (chưa xử lý vi phạm), đăng ký lại vào danh sách thi lại — nội dung mới “SH lần đầu” (BC2 / PC-08 / DS thí sinh ghi SH lần đầu, có GPLX → SH lần đầu(H); bảng tổng hợp mã 1 / 8; Sửa XML PC-08 dùng mã lần đầu)',
+    'Sửa XML PC-08 (chọn nhanh danh sách học mới / thi lại / khóa ghép): người SH lần đầu có GPLX nay mang nhãn “Sát hạch H” (mã 8) — trước đây nhãn “SH lần đầu(H)” không khớp bảng mã nên bị bỏ trống',
+    'Sau khi nạp DS thi lại, file _LOCTL hoặc XML thi lại: tool báo danh sách người thi lại KHÔNG có nội dung SH lại (đề nghị SH lần đầu) — STT, họ tên, CCCD, hạng, có trong XML thi lại không — để dò số lượng thừa / thiếu; bấm xác nhận để gán. Xem lại bất cứ lúc nào ở nút “DS thi lại SH lần đầu” (mục Báo cáo 2); ô chọn nội dung có thêm “SH lần đầu” (phím D)']],
   ['4.33','18/12/2026',['Danh sách SBD (cả DS thi Lý thuyết / Hình và bản in): bỏ cột J “Ghi chú” ở bảng thí sinh — bảng dừng ở cột I “Thí sinh ký” (viền đậm bên phải); bảng tổng hợp phía trên giữ nguyên']],
   ['4.32','18/12/2026',['DS bảo lưu: tiêu đề cột D đổi thành “Ngày tháng Sinh” theo mẫu (nội dung vẫn là ngày bảo lưu); cột Ghi chú ghi “SH lại L” thay cho “SH lại LT”']],
   ['4.31','18/12/2026',['Nút “Khóa mới”: hỏi SỐ KHÓA trước (gợi ý số lớn nhất đang có + 1), tên khóa tự ghép (vd A1m-51) và sửa được; báo ngay nếu trùng tên khóa đã có; Enter để tạo']],
@@ -1050,15 +1053,16 @@ function normHang(h){
 }
 function upper(s){ return String(s||'').normalize('NFC').trim().replace(/\s+/g,' ').toUpperCase(); }
 /* Nội dung thi lại: mã lưu trong tool → chữ hiển thị / in ra */
-const GC_LABEL={'L':'SH lại LT','H':'SH lại H','L+H':'SH lại LT + H'};
+const GC_LABEL={'L':'SH lại LT','H':'SH lại H','L+H':'SH lại LT + H','D':'SH lần đầu'};
 /* Đọc mọi cách viết: L, LT, H, L+H, LT+H, “SH lại LT + H”… → L / H / L+H
    vtat=true (CHỈ dùng cho cột nội dung của file _LOCTL): nhận thêm V-L / V-H / V-L+H */
-function parseGC(v, vtat){ let t=norm(v).replace(/\s/g,'').replace(/^shlai/,'');
+function parseGC(v, vtat){ if(/^(sh)?landau/.test(norm(v).replace(/\s/g,''))) return 'D';   // “SH lần đầu” trong danh sách thi lại (bị loại khóa trước, đăng ký lại)
+  let t=norm(v).replace(/\s/g,'').replace(/^shlai/,'');
   if(vtat) t=t.replace(/^v[\-\u2010-\u2015]?(?=[lh])/,'');
   if(/^lt?\+h$/.test(t)||t==='b') return 'L+H'; if(/^lt?$/.test(t)) return 'L'; if(t==='h') return 'H'; return ''; }
 /* Chữ IN RA trên file (BC2, file PC-08, DS thí sinh, bản in) — theo mẫu PC-08: SH lại L / SH lại H / SH lại L+H.
    Trong giao diện tool vẫn hiện LT / H / LT + H (GC_LABEL) cho dễ chọn. */
-const GC_OUT={'L':'SH lại L','H':'SH lại H','L+H':'SH lại L+H'};
+const GC_OUT={'L':'SH lại L','H':'SH lại H','L+H':'SH lại L+H','D':'SH lần đầu'};
 function gcText(s){ return s.loai!=='tl' ? 'SH lần đầu' : (s.gcTL ? GC_OUT[s.gcTL] : 'SH lại'); }   // học mới + khóa ghép = SH lần đầu
 function ageAt(dob, at){ const d=parseVN(dob); if(!d||!at) return null; let a=at.getFullYear()-d.getFullYear(); const m=at.getMonth()-d.getMonth(); if(m<0||(m===0&&at.getDate()<d.getDate())) a--; return a; }
 
@@ -1147,7 +1151,7 @@ async function analyzeFile(file){
         rec.loai=y||!!L; rec.lyDo=L&&!/^x$/i.test(L)?L:(y||L?'Loại (theo BC1 đã làm)':'');
       }
       if(kind==='bc2'){
-        rec.gcTL=/sh lai/.test(norm(rec.gc))? parseGC(rec.gc) : '';
+        rec.gcTL=/sh lai|lan dau/.test(norm(rec.gc))? parseGC(rec.gc) : '';
         const o=row[14]; rec.phuTrach=(typeof o==='string'&&o.trim().length<=20&&!/^\d+$/.test(o.trim()))?o.trim():'';
       }
       recs.push(rec);
@@ -1329,6 +1333,7 @@ const ckKey=x=>(x.s?x.s.cccd:'')+'|'+x.lv+'|'+x.msg;
 function applyImport(){
   let ckBefore=null; try{ ckBefore=new Set(checks().filter(x=>x.lv!=='info').map(ckKey)); }catch(e){}
   const impExams=[], impXml=[], impXsbd=[];
+  const tlTouch=pending.some(p=>p.target!=='skip'&&(p.target==='tl'||p.target==='tlr'||p.kind==='loctl'||p.target==='gcfill'||(p.kind==='xml'&&p.part==='tl')));
   const impNames=pending.filter(p=>p.target!=='skip').map(p=>p.file).filter((v,i,a)=>a.indexOf(v)===i).join(', ');
   snapshot('Nạp '+impNames);
   const impFiles=[...new Map(pending.filter(p=>p.target!=='skip'&&p._f).map(p=>[p._f.name+'|'+p._f.size,p._f])).values()];
@@ -1369,7 +1374,7 @@ function applyImport(){
       if(r.gc && s.loai==='tl' && strong){ const g=parseGC(r.gc); if(g) s.gcTL=g; }
       if(!s.srcs.includes(src)) s.srcs.push(src);
       if(src==='bc1' && r.loai && !s.biLoai){ s.biLoai=true; s.lyDo=r.lyDo; }
-      if(src==='bc2'){ if(r.gcTL&&!s.gcTL) s.gcTL=r.gcTL; if(r.phuTrach&&!s.phuTrach) s.phuTrach=r.phuTrach; }
+      if(src==='bc2'){ if(r.gcTL&&!s.gcTL&&s.loai==='tl') s.gcTL=r.gcTL; if(r.phuTrach&&!s.phuTrach) s.phuTrach=r.phuTrach; }
     }
   }
   applyGPLX();
@@ -1386,6 +1391,37 @@ function applyImport(){
       ${R.D.length?`<div class="tblwrap" style="margin-top:8px;max-height:360px;overflow:auto"><table style="font-size:13px"><thead><tr><th class="c">SBD</th><th>Họ và tên</th><th class="c">Số CCCD</th><th>Mục lệch</th><th>Danh sách SBD</th><th>File XML</th></tr></thead><tbody>${R.D.slice(0,200).map(d=>`<tr><td class="c">${esc(d.sbd)}</td><td>${esc(d.ten)}</td><td class="c">${esc(d.cmt)}</td><td style="color:var(--seal);font-weight:600">${esc(d.f)}</td><td>${esc(d.a)}</td><td>${esc(d.b)}</td></tr>`).join('')}</tbody></table></div>`:''}
       <div class="muted" style="font-size:12.5px;margin-top:8px">Xem lại ở mục <b>Số báo danh → Đối chiếu XML số báo danh</b>.</div>`,[['Đóng','pri']]); }
   importOkReport({names:impNames, add, upd, g, conf, ckBefore, impExams, impXml, impXsbd});
+  if(tlTouch) setTimeout(()=>whenIdle(()=>tlDauReport(true)),300);
+}
+/* ===== THI LẠI “SH LẦN ĐẦU” — người đã có ở BC1 nhưng bị PC-08 loại (chưa xử lý vi phạm), đăng ký lại vào danh sách thi lại.
+   Họ KHÔNG có nội dung SH lại (không có trong file _LOCTL) → ghi chú SH lần đầu. Sau khi nạp DS thi lại / _LOCTL / XML thi lại:
+   báo danh sách để dò số lượng (thừa / thiếu), bấm xác nhận thì những người chưa có nội dung được gán SH lần đầu. */
+function tlDauReport(auto){
+  const c=C(), tl=tlList(false), D=tl.filter(s=>s.gcTL==='D'), E=tl.filter(s=>!s.gcTL), LH=tl.filter(s=>s.gcTL&&s.gcTL!=='D');
+  if(auto&&!E.length&&!D.length) return;
+  if(auto&&!LH.length&&!D.length){   // chưa có ai có nội dung SH lại → chưa nạp file _LOCTL: chưa thể biết ai là SH lần đầu
+    toast(`Thi lại ${c.ten}: ${E.length} người chưa có nội dung SH lại — nạp file _LOCTL để điền L / H / L+H; ai còn trống sau đó là SH lần đầu.`,8000); return; }
+  const X=c.xml&&c.xml.tl, xi=X?new Set(X.recs.map(r=>r.id)):null, pos=new Map(tl.map((s,i)=>[s.cccd,i+1]));
+  const L=[...D.map(s=>({s,neu:false})),...E.map(s=>({s,neu:true}))].sort((a,b)=>pos.get(a.s.cccd)-pos.get(b.s.cccd));
+  const gc=s=>String(s.hangHS||s.hangG||'').trim()?'SH lần đầu(H)':'SH lần đầu';
+  const inX=L.filter(x=>xi&&xi.has(x.s.cccd)).length;
+  const d=dialog(`Thi lại ${c.ten} — người ghi chú SH lần đầu`,`<div class="note ${E.length?'warn':'ok'}">${ic(E.length?'alert':'check')}<span>
+      Danh sách thi lại có <b>${tl.length}</b> người: <b>${LH.length}</b> có nội dung SH lại (L / H / L+H) · <b style="font-size:15px">${L.length}</b> người <b>SH lần đầu</b>
+      ${E.length?` — trong đó <b>${E.length}</b> người <b>chưa có nội dung SH lại</b> (không có trong file _LOCTL), tool đề nghị ghi SH lần đầu`:' (đã xác nhận)'}.</span></div>
+    <div class="muted" style="font-size:13px;margin-top:8px">Đây là những người đã có ở Báo cáo 1 nhưng bị PC-08 loại (chưa xử lý vi phạm giao thông), nay đăng ký lại vào danh sách thi lại.
+      <b>Dò lại số lượng</b> với danh sách của bạn — thừa thì xóa khỏi danh sách thi lại, thiếu thì nạp / thêm người còn thiếu.</div>
+    <div class="tblwrap" style="margin-top:10px;max-height:380px;overflow:auto"><table style="font-size:13px"><thead><tr><th class="c">#</th><th class="c">STT TL</th><th>Họ và tên</th><th class="c">Số CCCD</th><th class="c">Ngày sinh</th><th class="c">Hạng GPLX</th><th>Ghi chú BC2</th><th class="c">XML thi lại</th><th>Trạng thái</th></tr></thead><tbody>
+    ${L.length?L.map((x,i)=>`<tr><td class="c">${i+1}</td><td class="c">${pos.get(x.s.cccd)}</td><td><b>${esc(x.s.ten)}</b></td><td class="c" style="font-family:monospace">${esc(x.s.cccd)}</td><td class="c">${esc(x.s.ns||'')}</td><td class="c">${esc(x.s.hangHS||x.s.hangG||'')}</td><td>${gc(x.s)}</td>
+      <td class="c">${!xi?'<span class="muted">chưa nạp</span>':xi.has(x.s.cccd)?'<b style="color:var(--ok)">✓ có</b>':'<b style="color:var(--seal)">✗ không có</b>'}</td><td>${x.neu?'<b style="color:#b26b00">chưa có nội dung</b>':'<span style="color:var(--ok)">đã xác nhận</span>'}</td></tr>`).join('')
+      :'<tr><td colspan="9" class="muted">Không có ai.</td></tr>'}</tbody></table></div>
+    ${xi&&L.length&&inX<L.length?`<div class="note warn" style="margin-top:8px">${ic('alert')}<span><b>${L.length-inX}</b> người trong danh sách này <b>không có trong file XML thi lại</b> ${esc(X.code)} — kiểm tra có thêm dư không.</span></div>`:''}
+    ${!xi?`<div class="muted" style="font-size:12.5px;margin-top:8px">Chưa nạp file XML thi lại — nạp vào để tool đối chiếu từng người có trong XML không.</div>`:''}`,
+    [['Sao chép danh sách','',()=>{ const t=['#\tSTT TL\tHọ và tên\tSố CCCD\tNgày sinh\tHạng GPLX\tGhi chú'].concat(L.map((x,i)=>[i+1,pos.get(x.s.cccd),x.s.ten,x.s.cccd,x.s.ns||'',x.s.hangHS||x.s.hangG||'',gc(x.s)].join('\t'))).join('\r\n');
+        navigator.clipboard.writeText(t).then(()=>toast('Đã chép '+L.length+' người — dán vào Excel để dò.',4000),()=>toast('Không chép được.',4000)); return false; }],
+     ['Để sau',''],
+     ...(E.length?[[`Xác nhận ${E.length} người là SH lần đầu`,'pri',()=>{ snapshot('Gán SH lần đầu cho '+E.length+' người thi lại'); audCtx('Gán SH lần đầu (thi lại)','Báo cáo 2');
+        E.forEach(s=>{ s.gcTL='D'; s.gcSrc='xacnhan'; }); save(); render(); toast(`Đã gán SH lần đầu cho ${E.length} người thi lại. Tổng SH lần đầu: ${L.length}.`,5000); }]]:[['Đã dò xong','pri']])]);
+  d.classList.add('wide');
 }
 /* Sau khi nạp: tool đã tự quét, kiểm tra, so sánh — KHÔNG thấy lỗi nào do file vừa nạp → báo bảng XANH LÁ.
    Có lỗi → giữ cách báo cũ (bảng lỗi / ghi chú ở Kiểm tra dữ liệu), không hiện bảng này. */
@@ -1947,6 +1983,7 @@ function examsSorted(){ return (DB.exams||[]).slice().sort((a,b)=>examKey(b).loc
 /* ===== ĐỐI CHIẾU CHÉO: danh sách thi (file GLĐ) ↔ Báo cáo 2 của từng khóa đào tạo =====
    Chỉ so, không sửa gì. Khóa “chính” (≥ một nửa người dự thi của khóa có trong file) thì so cả 2 chiều. */
 const GC2ND={L:'L',H:'H','L+H':'LH'};
+const tlND=s=>s.gcTL==='D'?(String(s.hangHS||s.hangG||'').trim()?'moiH':'moi'):GC2ND[s.gcTL];   // nội dung (theo mã thi) của 1 người thi lại
 /* CHỈ đối chiếu với KHÓA ĐANG THI (khóa sở hữu danh sách thi này, thường là khóa đang mở) — gồm học mới, thi lại, khóa ghép của khóa đó.
    Không so với khóa cũ: 1 người có thể là học mới ở khóa trước rồi thi lại ở khóa này → so khóa cũ sẽ báo sai nội dung sát hạch. */
 function crossCheck(ex){
@@ -1960,12 +1997,12 @@ function crossCheck(ex){
     const R={c,main,n:hit.length,active:active.length,missing:[],loai:[],nd:[],ok:0,ppl:[]};
     for(const [s,r] of hit){
       const k=ndClass(r.nd);
-      R.ppl.push({s,r,ok:!s.biLoai&&(s.loai!=='tl'?(k==='moi'||k==='moiH'):(!!s.gcTL&&GC2ND[s.gcTL]===k))});
+      R.ppl.push({s,r,ok:!s.biLoai&&(s.loai!=='tl'?(k==='moi'||k==='moiH'):(!!s.gcTL&&tlND(s)===k))});
       if(s.biLoai){ R.loai.push(`${s.ten} (SBD ${r.sbd}) đã bị LOẠI trong khóa ${c.ten}${s.lyDo?' — '+s.lyDo:''} nhưng vẫn có trong danh sách thi`); continue; }
       let want, got=k;
       if(s.loai!=='tl'){ want='lần đầu'; if(k!=='moi'&&k!=='moiH') R.nd.push(`${s.ten} (SBD ${r.sbd}): BC2 là ${s.loai==='g'?'khóa ghép':'học mới'} (SH lần đầu), danh sách thi ghi “${r.nd}”`); else R.ok++; }
       else { if(!s.gcTL){ R.nd.push(`${s.ten} (SBD ${r.sbd}): BC2 chưa chọn nội dung SH lại, danh sách thi ghi “${r.nd}”`); continue; }
-        if(GC2ND[s.gcTL]!==k) R.nd.push(`${s.ten} (SBD ${r.sbd}): BC2 ghi “${GC_LABEL[s.gcTL]}”, danh sách thi ghi “${r.nd}”`); else R.ok++; }
+        if(tlND(s)!==k) R.nd.push(`${s.ten} (SBD ${r.sbd}): BC2 ghi “${GC_LABEL[s.gcTL]}”, danh sách thi ghi “${r.nd}”`); else R.ok++; }
     }
     if(main){ const ids=new Set(ex.rows.map(r=>r.id));
       for(const s of active) if(!ids.has(s.cccd)){
@@ -2541,9 +2578,9 @@ function ndshShow(on){
 }
 function ndshLists(c){
   const row=(s,nd)=>({cccd:s.cccd, ten:s.ten, ns:s.ns||'', nd});
-  const tl=tlList(false).map(s=>row(s, s.gcTL?GC_OUT[s.gcTL]:'SH lại'));
-  const moi=c.students.filter(s=>s.loai==='moi'&&!s.biLoai).map(s=>row(s, bc2GC(s)==='SH lần đầu(H)'?'SH lần đầu(H)':'SH lần đầu L+H'));
-  const g=gList(false,c).map(s=>row(s, bc2GC(s)==='SH lần đầu(H)'?'SH lần đầu(H)':'SH lần đầu L+H'));
+  const tl=tlList(false).map(s=>row(s, s.gcTL==='D'?(bc2GC(s)==='SH lần đầu(H)'?'Sát hạch H':'SH lần đầu L+H'):s.gcTL?GC_OUT[s.gcTL]:'SH lại'));
+  const moi=c.students.filter(s=>s.loai==='moi'&&!s.biLoai).map(s=>row(s, bc2GC(s)==='SH lần đầu(H)'?'Sát hạch H':'SH lần đầu L+H'));
+  const g=gList(false,c).map(s=>row(s, bc2GC(s)==='SH lần đầu(H)'?'Sát hạch H':'SH lần đầu L+H'));
   const th=thRows(c).filter(r=>r.so).map(r=>({cccd:r.s.cccd, ten:r.s.ten, ns:r.s.ns||'', nd:TH_NDSH[r.so], so:r.so}));
   return {th:{ten:'Tổng hợp nội dung thi (mới + thi lại'+(gList(false,c).length?' + ghép':'')+')',short:'TONG_HOP',rows:th}, tl:{ten:'Thi lại',short:'TL',rows:tl}, moi:{ten:'Học mới (lần đầu)',short:'Moi',rows:moi}, g:{ten:'Khóa ghép '+(gName(c)||''),short:'G',rows:g}};
 }
@@ -3088,7 +3125,7 @@ function vBC2(v,c){
   const L=filterList(tlAll,Q.bc2,Q.f2);
   const cnt=k=>tl.filter(s=>s.gcTL===k).length;
   v.innerHTML=`${ruleBanner(c)}
-  <div class="stats">${statBox(moi.length,'Sheet '+esc(c.ten)+' (lần đầu)')}${statBox(tl.length,'Sheet '+esc(c.ten)+'-TL')}${statBox(cnt('L'),GC_LABEL['L'])}${statBox(cnt('H'),GC_LABEL['H'])}${statBox(cnt('L+H'),GC_LABEL['L+H'])}${statBox(tl.length-cnt('L')-cnt('H')-cnt('L+H'),'TL chưa chọn',tl.length-cnt('L')-cnt('H')-cnt('L+H')?'r':'')}${gList(true,c).length?statBox(gList(false,c).length,'Sheet '+esc(gName(c))+' (khóa ghép)'):''}</div>
+  <div class="stats">${statBox(moi.length,'Sheet '+esc(c.ten)+' (lần đầu)')}${statBox(tl.length,'Sheet '+esc(c.ten)+'-TL')}${statBox(cnt('L'),GC_LABEL['L'])}${statBox(cnt('H'),GC_LABEL['H'])}${statBox(cnt('L+H'),GC_LABEL['L+H'])}${statBox(cnt('D'),'TL SH lần đầu')}${statBox(tl.length-cnt('L')-cnt('H')-cnt('L+H')-cnt('D'),'TL chưa chọn',tl.length-cnt('L')-cnt('H')-cnt('L+H')?'r':'')}${gList(true,c).length?statBox(gList(false,c).length,'Sheet '+esc(gName(c))+' (khóa ghép)'):''}</div>
   <div class="card"><div class="row">
     <span>Sheet lần đầu lấy tự động từ BC1 (đã trừ <b>${c.students.filter(s=>s.loai==='moi'&&s.biLoai).length}</b> người bị loại).</span><span style="flex:1"></span>
     <label class="muted"><input type="checkbox" id="inPT" ${c.inPhuTrach?'checked':''}> Ghi người phụ trách ở cột O</label>
@@ -3099,26 +3136,26 @@ function vBC2(v,c){
     <button class="btn" id="xBCDN" title="Báo cáo đề nghị tổ chức sát hạch (Word) — theo mẫu 001_BC_ĐN_TC_SH">${ic('file')}Xuất BC đề nghị tổ chức SH (Word)</button>
     <button class="btn" id="xTCVP" title="Danh sách tra cứu vi phạm: họ tên + số định danh thi mới, rồi thi lại">${ic('download')}Xuất DS tra cứu vi phạm</button>
     <button class="btn" id="pBC2" title="In hoặc lưu PDF Báo cáo 2">${ic('print')}In BC2</button><button class="btn" id="pDSSH" title="In hoặc lưu PDF DS thí sinh dự sát hạch">${ic('print')}In DS thí sinh</button></div>${xmlCard(c)}</div>
-  <div class="card"><h2>Danh sách thi lại — chọn nội dung sát hạch lại</h2><div class="row">
+  <div class="card"><div class="row" style="margin-bottom:6px"><h2 style="margin:0">Danh sách thi lại — chọn nội dung sát hạch lại</h2><span style="flex:1"></span><button class="btn" id="tlDau" title="Người thi lại không có nội dung SH lại (bị loại khóa trước, đăng ký lại) — ghi chú SH lần đầu">${ic('file')}DS thi lại SH lần đầu (${cnt('D')}${tl.length-cnt('L')-cnt('H')-cnt('L+H')-cnt('D')?' + '+(tl.length-cnt('L')-cnt('H')-cnt('L+H')-cnt('D'))+' chưa có nội dung':''})</button></div><div class="row">
     <span class="search">${ic('search')}<input type="text" id="q2" placeholder="Tìm thí sinh thi lại" value="${esc(Q.bc2)}"></span>
     <select id="f2"><option value="all">Tất cả</option><option value="thieu">Chưa chọn L/H</option><option value="loai">Bị loại</option><option value="cccd">CCCD nghi sai (${CCSET.size})</option></select>${nCCm?`<span class="ccw" style="font-size:13px" title="Xem ở mục Báo cáo 1 (bộ lọc CCCD nghi sai)">⚠ ${nCCm} CCCD sheet lần đầu chưa đối chiếu</span>`:''}
-    <span class="muted">Gõ nhanh: chọn ô rồi bấm <b>L</b> = SH lại LT, <b>H</b> = SH lại H, <b>B</b> = SH lại LT + H. Dán hàng loạt ở mục Nạp dữ liệu.</span></div></div>
+    <span class="muted">Gõ nhanh: chọn ô rồi bấm <b>L</b> = SH lại LT, <b>H</b> = SH lại H, <b>B</b> = SH lại LT + H, <b>D</b> = SH lần đầu. Dán hàng loạt ở mục Nạp dữ liệu.</span></div></div>
   <div class="selbar ${SEL.size?'':'hide'}" id="selbar"><b id="selN">${SEL.size}</b>&nbsp;người đã chọn <span id="selHid" style="opacity:.75;margin-left:6px"></span><span style="flex:1"></span><button class="btn sm" id="selClear">Bỏ chọn</button><button class="btn sm danger" id="selDel">${ic('trash')}Xóa các dòng đã chọn</button></div>
   <div class="card tblwrap"><table><thead><tr>
     <th class="c"><input type="checkbox" id="selAll" title="Chọn tất cả các dòng đang hiển thị"></th><th class="c">STT</th><th>Họ và tên</th><th class="c">Ngày sinh</th><th class="c">Số định danh</th><th>Nơi cư trú</th><th class="c">Hạng đã có</th><th class="c">Nội dung</th><th>Phụ trách</th><th class="c">Loại</th><th class="c">Sửa</th>
   </tr></thead><tbody>${L.map(s=>`<tr class="${s.biLoai?'loai':''}">
     <td class="c"><input type="checkbox" data-sel="${s.cccd}" ${SEL.has(s.cccd)?'checked':''}></td><td class="c">${s.biLoai?'–':tl.indexOf(s)+1}</td><td class="nm">${esc(s.ten)}</td><td class="c">${esc(s.ns)}</td><td class="c">${esc(s.cccd)}${ccIcon(CM.get(s.cccd))}</td><td class="dc" title="${esc(s.dc)}">${esc(s.dc)}</td><td class="c">${esc(s.hangHS||s.hangG||'')}</td>
-    <td class="c"><select class="gc ${s.gcTL?'':'empty'}" data-gc="${s.cccd}"><option value="">— Chọn —</option>${['L','H','L+H'].map(k=>`<option value="${k}" ${s.gcTL===k?'selected':''}>${GC_LABEL[k]}</option>`).join('')}</select>${s.gcTL&&s.gcSrc==='file'?`<div class="muted" style="font-size:11px" title="${esc(s.gcFile||'')}">theo file lọc</div>`:''}</td>
+    <td class="c"><select class="gc ${s.gcTL?'':'empty'}" data-gc="${s.cccd}"><option value="">— Chọn —</option>${['L','H','L+H','D'].map(k=>`<option value="${k}" ${s.gcTL===k?'selected':''}>${GC_LABEL[k]}</option>`).join('')}</select>${s.gcTL&&s.gcSrc==='file'?`<div class="muted" style="font-size:11px" title="${esc(s.gcFile||'')}">theo file lọc</div>`:''}</td>
     <td><input type="text" data-pt="${s.cccd}" value="${esc(s.phuTrach)}" style="width:90px;padding:2px 5px"></td>
     <td class="c">${s.biLoai?`<button class="btn sm unloai ico-only" data-un="${s.cccd}" title="Bỏ loại">${ic('undo')}</button>`:`<button class="btn sm loai ico-only" data-lo="${s.cccd}" title="Loại">${ic('x')}</button>`}</td>
     <td class="c"><button class="btn sm ico-only" data-ed="${s.cccd}" title="Sửa thông tin">${ic('edit')}</button></td></tr>`).join('')}</tbody></table></div>${gCard(c,CM)}`;
   $('#f2').value=Q.f2;
   bindList('q2','f2','bc2','f2');
   $('#inPT').onchange=e=>{c.inPhuTrach=e.target.checked;save();};
-  $('#xBC2').onclick=exportBC2; $('#xTH').onclick=exportTongHop; $('#xDSSH').onclick=exportDSSH; $('#pBC2').onclick=printBC2; $('#xPC08').onclick=exportPC08; $('#xBCDN').onclick=askBCDN; $('#xTCVP').onclick=exportTCVP; $('#pDSSH').onclick=printDSSH;
+  $('#tlDau').onclick=()=>tlDauReport(false); $('#xBC2').onclick=exportBC2; $('#xTH').onclick=exportTongHop; $('#xDSSH').onclick=exportDSSH; $('#pBC2').onclick=printBC2; $('#xPC08').onclick=exportPC08; $('#xBCDN').onclick=askBCDN; $('#xTCVP').onclick=exportTCVP; $('#pDSSH').onclick=printDSSH;
   v.querySelectorAll('select[data-gc]').forEach(sel=>{
     sel.onchange=()=>{ const st=find(sel.dataset.gc); st.gcTL=sel.value; st.gcSrc='tay'; sel.classList.toggle('empty',!sel.value); save(); refreshBadges(); };
-    sel.onkeydown=e=>{ const k=e.key.toUpperCase(); const m={L:'L',H:'H',B:'L+H'}[k]; if(m){ e.preventDefault(); sel.value=m; sel.onchange();
+    sel.onkeydown=e=>{ const k=e.key.toUpperCase(); const m={L:'L',H:'H',B:'L+H',D:'D'}[k]; if(m){ e.preventDefault(); sel.value=m; sel.onchange();
       const all=[...v.querySelectorAll('select[data-gc]')]; const nx=all[all.indexOf(sel)+1]; if(nx) nx.focus(); } };
   });
   v.querySelectorAll('input[data-pt]').forEach(inp=>inp.onchange=()=>{find(inp.dataset.pt).phuTrach=inp.value.trim();save();});
@@ -4647,7 +4684,7 @@ const TH_SO={'SH lần đầu':1,'SH lần đầu(H)':8,'SH lại L':2,'SH lại
 const TH_BANG=[['SH lần đầu',1],['SH lần đầu(H)',8],['Sát hạch H',8],['SH lại LT',2],['SH lại L+H',3],['SH lại H',7]];   // “BẢNG QUY ĐỊNH” như file mẫu
 const TH_NDSH={1:'SH lần đầu L+H',8:'Sát hạch H',2:'SH lại L',3:'SH lại L+H',7:'SH lại H'};                          // nhãn trong bảng mã của mục Sửa XML PC-08
 /* mã tính lần 2, KHÔNG qua chữ Ghi chú — để đối chiếu chéo */
-function thSo2(s){ if(s.loai!=='tl') return String(s.hangHS||s.hangG||'').trim()?8:1; return {'L':2,'L+H':3,'H':7}[s.gcTL]||0; }
+function thSo2(s){ if(s.loai!=='tl'||s.gcTL==='D') return String(s.hangHS||s.hangG||'').trim()?8:1; return {'L':2,'L+H':3,'H':7}[s.gcTL]||0; }
 function thParts(c){ c=c||C(); const p=[['moi','Thi mới',bc2MoiList()],['tl','Thi lại',tlList(false)]]; const g=gList(false,c); if(g.length) p.push(['g','Khóa ghép '+gName(c),g]); return p.filter(x=>x[2].length); }
 function thRows(c){ const out=[]; for(const [k,lb,L] of thParts(c)) L.forEach((s,i)=>{ const gc=bc2GC(s); out.push({k,lb,s,i,gc,so:TH_SO[gc]||0,so2:thSo2(s)}); }); return out; }
 function thSig(c){ const h=t=>{ let x=0; for(let i=0;i<t.length;i++) x=(x*31+t.charCodeAt(i))|0; return t.length+':'+x; };
