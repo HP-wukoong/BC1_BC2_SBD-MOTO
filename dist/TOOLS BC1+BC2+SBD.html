@@ -732,6 +732,7 @@ async function syncStore(){
 }
 /* ===== PHIÊN BẢN — mỗi lần sửa tool thì thêm 1 dòng lên đầu ===== */
 const VERSIONS=[
+  ['4.37','26/12/2026',['Kiểm tra dữ liệu: nút “🗺 Soát mã tỉnh CCCD (chỉ xem)” — so 3 số đầu CCCD (tỉnh khai sinh) với tỉnh trong địa chỉ cư trú, có tính sáp nhập tỉnh 01/07/2025; đưa lên đầu trường hợp mã không tồn tại và NGHI GÕ NHẦM (mã địa phương gõ theo thói quen trong khi địa chỉ ở tỉnh xa có mã lệch 1 chữ số, vd ghi 052 thay vì 082 Tiền Giang); người ở địa phương sinh tỉnh khác (vd Quảng Ngãi 051) để riêng chỉ để biết. Không tính lỗi, không chặn xuất file, không đổi dữ liệu']],
   ['4.36','25/12/2026',['DS thi lại SH lần đầu: dấu vết “bị loại” ở khóa trước lấy thêm nguồn thứ 2 — người có trong BC2 khóa đó nhưng KHÔNG có trong danh sách SBD khóa thi (bị PC-08 hoặc công ty loại), bên cạnh nguồn đánh loại ở BC1; sao chép danh sách có cột Khóa trước',
     'Đối chiếu danh sách SBD: người có trong BC2 mà vắng trong danh sách thi được ghi rõ là thường do PC-08 / công ty loại — khóa sau đăng ký lại thì ghi chú SH lần đầu']],
   ['4.35','25/12/2026',['Bảng mã nội dung sát hạch gom về MỘT bảng duy nhất (SH lần đầu 1 · (H) 8 · L 2 · L+H 3 · H 7): BC2, PC-08, Tổng hợp nội dung thi, đối chiếu XML SBD, Sửa XML PC-08 đều lấy từ đó; tự kiểm tra tool + bộ kiểm tra bản dựng soát mọi cách tính phải khớp, và mọi nhãn phải có mã ở mục Sửa XML PC-08',
@@ -900,6 +901,83 @@ function histCard(){
 function init(){
   DB=load();
   normalizeDB();
+}
+
+/* ===== SOÁT MÃ TỈNH CCCD (chỉ xem — v4.37) =====
+   3 số đầu CCCD = mã tỉnh nơi đăng ký khai sinh (63 tỉnh cũ). So với tỉnh ghi trong địa chỉ cư trú, có tính sáp nhập tỉnh từ 01/07/2025
+   (vd 052 Bình Định ↔ địa chỉ “tỉnh Gia Lai” là KHỚP). Lệch đúng 1 chữ số với mã của tỉnh trong địa chỉ → nghi gõ nhầm (vd ghi 052 thay vì 082 Tiền Giang).
+   KHÔNG tính lỗi, KHÔNG chặn xuất file, không ghi gì vào dữ liệu. */
+const TINH=[['001','Hà Nội','Hà Nội'],['002','Hà Giang','Tuyên Quang'],['004','Cao Bằng','Cao Bằng'],['006','Bắc Kạn','Thái Nguyên'],['008','Tuyên Quang','Tuyên Quang'],
+ ['010','Lào Cai','Lào Cai'],['011','Điện Biên','Điện Biên'],['012','Lai Châu','Lai Châu'],['014','Sơn La','Sơn La'],['015','Yên Bái','Lào Cai'],['017','Hòa Bình','Phú Thọ'],
+ ['019','Thái Nguyên','Thái Nguyên'],['020','Lạng Sơn','Lạng Sơn'],['022','Quảng Ninh','Quảng Ninh'],['024','Bắc Giang','Bắc Ninh'],['025','Phú Thọ','Phú Thọ'],['026','Vĩnh Phúc','Phú Thọ'],
+ ['027','Bắc Ninh','Bắc Ninh'],['030','Hải Dương','Hải Phòng'],['031','Hải Phòng','Hải Phòng'],['033','Hưng Yên','Hưng Yên'],['034','Thái Bình','Hưng Yên'],['035','Hà Nam','Ninh Bình'],
+ ['036','Nam Định','Ninh Bình'],['037','Ninh Bình','Ninh Bình'],['038','Thanh Hóa','Thanh Hóa'],['040','Nghệ An','Nghệ An'],['042','Hà Tĩnh','Hà Tĩnh'],['044','Quảng Bình','Quảng Trị'],
+ ['045','Quảng Trị','Quảng Trị'],['046','Thừa Thiên Huế','Huế'],['048','Đà Nẵng','Đà Nẵng'],['049','Quảng Nam','Đà Nẵng'],['051','Quảng Ngãi','Quảng Ngãi'],['052','Bình Định','Gia Lai'],
+ ['054','Phú Yên','Đắk Lắk'],['056','Khánh Hòa','Khánh Hòa'],['058','Ninh Thuận','Khánh Hòa'],['060','Bình Thuận','Lâm Đồng'],['062','Kon Tum','Quảng Ngãi'],['064','Gia Lai','Gia Lai'],
+ ['066','Đắk Lắk','Đắk Lắk'],['067','Đắk Nông','Lâm Đồng'],['068','Lâm Đồng','Lâm Đồng'],['070','Bình Phước','Đồng Nai'],['072','Tây Ninh','Tây Ninh'],['074','Bình Dương','TP Hồ Chí Minh'],
+ ['075','Đồng Nai','Đồng Nai'],['077','Bà Rịa - Vũng Tàu','TP Hồ Chí Minh'],['079','TP Hồ Chí Minh','TP Hồ Chí Minh'],['080','Long An','Tây Ninh'],['082','Tiền Giang','Đồng Tháp'],
+ ['083','Bến Tre','Vĩnh Long'],['084','Trà Vinh','Vĩnh Long'],['086','Vĩnh Long','Vĩnh Long'],['087','Đồng Tháp','Đồng Tháp'],['089','An Giang','An Giang'],['091','Kiên Giang','An Giang'],
+ ['092','Cần Thơ','Cần Thơ'],['093','Hậu Giang','Cần Thơ'],['094','Sóc Trăng','Cần Thơ'],['095','Bạc Liêu','Cà Mau'],['096','Cà Mau','Cà Mau']];
+const TINH_K=Object.fromEntries(TINH.map(t=>[t[0],{ma:t[0],cu:t[1],moi:t[2]}]));
+/* tên nhận ra trong địa chỉ (đã bỏ dấu) → mã tỉnh cũ. Tên mới trùng tên tỉnh cũ (Gia Lai, Đồng Tháp…) → nhóm tỉnh mới */
+let TINH_TEN_=null;
+const tinhTen=()=>TINH_TEN_||(TINH_TEN_=(()=>{ const L=[]; for(const [ma,cu] of TINH){ const n=norm(cu); L.push([n,ma]);
+    if(ma==='046') L.push(['thua thien - hue',ma],['thanh pho hue',ma],['tp hue',ma],['tp. hue',ma],['tinh hue',ma]);
+    else if(ma==='079') L.push(['ho chi minh',ma],['tp hcm',ma],['tp.hcm',ma],['tphcm',ma],['sai gon',ma]);
+    else if(ma==='077') L.push(['ba ria vung tau',ma],['ba ria-vung tau',ma],['vung tau',ma]);
+    else if(ma==='066') L.push(['dak lak',ma],['dac lac',ma],['daklak',ma]);
+    else if(ma==='067') L.push(['dak nong',ma],['daknong',ma]);
+    else if(ma==='006') L.push(['bac can',ma]); }
+  return L.sort((a,b)=>b[0].length-a[0].length); })());   // dựng khi dùng lần đầu (norm khai báo sau)
+function tinhDiaChi(dc){
+  const a=' '+norm(dc).replace(/[,;()]/g,' , ')+' '; let best=null;
+  for(const [n,ma] of tinhTen()){ const re=new RegExp('(^|[^a-z0-9])'+n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?=$|[^a-z0-9])','g'); let m;
+    while((m=re.exec(a))){ const at=m.index+m[1].length, pre=a.slice(Math.max(0,at-12),at), w=/(tinh|thanh pho|tp\.?)\s*$/.test(pre)?1:0;
+      if(!best||w>best.w||(w===best.w&&at>best.at)||(w===best.w&&at===best.at&&n.length>best.n.length)) best={ma,at,w,n}; } }
+  return best;   // tỉnh ghi gần cuối địa chỉ (ưu tiên có chữ “tỉnh / thành phố”)
+}
+function tinhSoat(list){
+  const R={nham:[],xem:[],sai:[],khac:[],khop:[],khong:[],home:''};
+  const L=list.map(s=>{ const id=String(s.cccd||''); return /^\d{12}$/.test(id)?{s,ma:id.slice(0,3),f:tinhDiaChi(s.dc)}:null; }).filter(Boolean);
+  // tỉnh địa phương của khóa = tỉnh (mới) xuất hiện nhiều nhất trong địa chỉ; mã “thói quen” = các mã CCCD của tỉnh đó (vd Gia Lai: 052, 064)
+  const cnt={}; for(const x of L) if(x.f){ const m=TINH_K[x.f.ma].moi; cnt[m]=(cnt[m]||0)+1; }
+  R.home=(Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0]||['Gia Lai'])[0];
+  const habit=new Set(TINH.filter(t=>t[2]===R.home).map(t=>t[0]));
+  for(const x of L){ const {ma,f}=x, T=TINH_K[ma];
+    if(!T){ R.sai.push(x); continue; }
+    if(!f){ R.khong.push(x); continue; }
+    const A=TINH_K[f.ma], grp=TINH.filter(t=>t[2]===A.moi).map(t=>t[0]);
+    if(T.moi===A.moi){ R.khop.push(x); continue; }
+    const d1=c=>[0,1,2].filter(i=>c[i]!==ma[i]).length===1;
+    x.A=A; x.goi=[f.ma,...grp.filter(c=>c!==f.ma)].filter(d1);   // ưu tiên đúng tỉnh cũ ghi trong địa chỉ
+    if(habit.has(ma)&&x.goi.length) R.nham.push(x);                 // gõ mã địa phương theo thói quen, mã đúng lệch 1 số (vd 052 ↔ 082)
+    else if(habit.has(ma)||(A.moi!==R.home&&x.goi.length)) R.xem.push(x);   // mã địa phương mà ở tỉnh xa / ở tỉnh xa mà mã lệch 1 số
+    else R.khac.push(x);                                             // ở địa phương, sinh tỉnh khác (vd Quảng Ngãi 051) — bình thường
+  }
+  return R;
+}
+function tinhReport(c){
+  const R=tinhSoat(c.students), tl=t=>`${t.ma} ${t.cu}${t.moi!==t.cu?` <span class="muted">(nay ${esc(t.moi)})</span>`:''}`;
+  const hiCC=id=>`<span style="font-family:monospace"><b style="color:var(--seal);font-size:14px">${esc(id.slice(0,3))}</b>${esc(id.slice(3))}</span>`;
+  const dcHi=(dc,f)=>{ const t=String(dc||''); return esc(t)+(f?` <span class="tag" style="background:#e8f1fc;color:var(--brand)">→ ${esc(TINH_K[f.ma].cu)}</span>`:''); };
+  const ds=s=>s.biLoai?' <span class="muted">(đã loại)</span>':s.loai==='tl'?' <span class="muted">(thi lại)</span>':s.loai==='g'?' <span class="muted">(ghép)</span>':'';
+  const row=(x,i,nx)=>`<tr><td class="c">${i+1}</td><td><b>${esc(x.s.ten)}</b>${ds(x.s)}</td><td class="c">${hiCC(x.s.cccd)}</td><td class="c">${esc(x.s.ns||'')}</td><td>${TINH_K[x.ma]?tl(TINH_K[x.ma]):'<b style="color:var(--seal)">không tồn tại</b>'}</td><td style="font-size:12.5px">${dcHi(x.s.dc,x.f)}</td><td style="font-size:12.5px">${nx}</td></tr>`;
+  const head=`<thead><tr><th class="c">#</th><th>Họ và tên</th><th class="c">Số CCCD</th><th class="c">Ngày sinh</th><th>Mã tỉnh → nơi khai sinh</th><th>Địa chỉ cư trú (tỉnh nhận ra)</th><th>Nhận xét</th></tr></thead>`;
+  const top=[...R.sai.map(x=>({x,nx:'<b style="color:var(--seal)">Mã tỉnh không tồn tại</b> — chắc chắn gõ sai'})),
+    ...R.nham.map(x=>({x,nx:`<b style="color:var(--seal)">Nghi gõ nhầm</b> — mã ${esc(x.ma)} là mã địa phương (${esc(R.home)}) nhưng địa chỉ ở <b>${esc(TINH_K[x.f.ma].cu)}</b>; mã đúng có thể là <b>${x.goi.map(g=>esc(g)+' '+esc(TINH_K[g].cu)).join(' / ')}</b> (lệch 1 chữ số). Xem lại thẻ CCCD gốc.`})),
+    ...R.xem.map(x=>({x,nx:`<b style="color:#b26b00">Nên xem lại</b> — ${TINH_K[x.ma].moi===R.home?`mã địa phương ${esc(x.ma)} nhưng địa chỉ ở ${esc(TINH_K[x.f.ma].cu)}`:`địa chỉ ở ${esc(TINH_K[x.f.ma].cu)}, mã ${esc(x.ma)} lệch 1 số với ${x.goi.map(g=>esc(g)+' '+esc(TINH_K[g].cu)).join(' / ')}`}.`}))];
+  dialog(`Soát mã tỉnh CCCD — khóa ${c.ten} (chỉ xem)`,`<div class="note ${top.length?'warn':'ok'}">${ic(top.length?'alert':'check')}<span>
+      <b style="font-size:15px">${top.length}</b> trường hợp <b>cần xem lại</b> (mã không tồn tại / nghi gõ nhầm / nên xem lại) · <b>${R.khac.length}</b> người ở ${esc(R.home)} sinh tỉnh khác (bình thường — chỉ để biết) · <b>${R.khop.length}</b> khớp · <b>${R.khong.length}</b> địa chỉ không ghi tỉnh.</span></div>
+    <div class="muted" style="font-size:12.5px;margin-top:6px">3 số đầu CCCD là mã tỉnh <b>nơi đăng ký khai sinh</b>; tool so với tỉnh trong địa chỉ cư trú, có tính sáp nhập tỉnh từ 01/07/2025 (vd 052 Bình Định ↔ “tỉnh Gia Lai” là khớp).
+      <b>Chỉ để xem</b> — không tính lỗi, không chặn xuất file, không thay đổi dữ liệu. Sửa thì sửa số CCCD theo thẻ gốc rồi nạp lại / bấm sửa ở mục Kiểm tra dữ liệu.</div>
+    ${top.length?`<div class="tblwrap" style="margin-top:10px;max-height:340px;overflow:auto"><table style="font-size:13px">${head}<tbody>${top.map((t,i)=>row(t.x,i,t.nx)).join('')}</tbody></table></div>`:'<div style="margin-top:10px;color:var(--ok);font-weight:600">Không thấy trường hợp nghi gõ nhầm mã tỉnh.</div>'}
+    ${R.khac.length?`<details style="margin-top:10px"><summary style="cursor:pointer;font-size:13px"><b>${R.khac.length}</b> người ở ${esc(R.home)} nhưng sinh tỉnh khác (bình thường, vd sinh ở tỉnh lân cận) — bấm để xem</summary>
+      <div class="tblwrap" style="margin-top:6px;max-height:260px;overflow:auto"><table style="font-size:12.5px">${head}<tbody>${R.khac.map((x,i)=>row(x,i,`Sinh ở ${esc(TINH_K[x.ma].cu)}, ở ${esc(TINH_K[x.f.ma].cu)}${x.goi.length?` <span class="muted">(mã lệch 1 số với ${x.goi.map(esc).join(' / ')} — nếu thẻ gốc khác thì là gõ nhầm)</span>`:''}`)).join('')}</tbody></table></div></details>`:''}
+    ${R.khong.length?`<details style="margin-top:8px"><summary style="cursor:pointer;font-size:13px"><b>${R.khong.length}</b> người địa chỉ không ghi tên tỉnh — không so được</summary>
+      <div style="font-size:12.5px;margin-top:6px;max-height:160px;overflow:auto">${R.khong.map(x=>`• ${esc(x.s.ten)} — ${esc(x.s.cccd)} — ${esc(x.s.dc||'(trống)')}`).join('<br>')}</div></details>`:''}`,
+    [['Sao chép danh sách cần xem','',()=>{ const t=['#\tHọ và tên\tSố CCCD\tNgày sinh\tMã tỉnh\tNơi khai sinh\tĐịa chỉ\tNhận xét'].concat(top.map((t,i)=>[i+1,t.x.s.ten,t.x.s.cccd,t.x.s.ns||'',t.x.ma,TINH_K[t.x.ma]?TINH_K[t.x.ma].cu:'không tồn tại',t.x.s.dc||'',!t.x.goi?'Mã không tồn tại':R.nham.includes(t.x)?'Nghi gõ nhầm, có thể là '+t.x.goi.join(' / '):'Nên xem lại'].join('\t'))).join('\r\n');
+        navigator.clipboard.writeText(t).then(()=>toast('Đã chép '+top.length+' trường hợp.',4000),()=>toast('Không chép được.',4000)); return false; }],['Đóng','pri']]);
+  $('#dlg').classList.add('wide');
 }
 
 /* ================== TIỆN ÍCH ================== */
@@ -3387,7 +3465,7 @@ function vKT(v,c,ck){
     if(/^hang:/.test(x.k)) return `<span class="kta"><button class="btn sm" data-ack="${id}" data-k="${k}" data-how="Giữ theo hồ sơ" title="Báo cáo vẫn ghi hạng theo hồ sơ (${esc(x.s.hangHS)}); cảnh báo này không hiện lại">Giữ theo hồ sơ</button><button class="btn sm" data-useg="${id}" title="Đổi hạng của người này thành “${esc(x.s.hangG)}” theo file GPLX — báo cáo sẽ ghi hạng mới">Lấy theo file GPLX</button>${ed}</span>`;
     return `<span class="kta"><button class="btn sm" data-ack="${id}" data-k="${k}" data-how="Đã xác nhận" title="Đã kiểm tra, giữ nguyên — cảnh báo này không hiện lại (bỏ xác nhận được ở bảng bên dưới)">${ic('check')}Xác nhận</button>${ed}</span>`; };
   v.innerHTML=`<div class="stats">${statBox(ck.filter(x=>x.lv==='err').length,'Lỗi','r')}${statBox(ck.filter(x=>x.lv==='warn').length,'Cảnh báo','y')}${statBox(ck.filter(x=>x.lv==='info').length,'Ghi chú')}${statBox(AK.length,'Đã xác nhận')}</div>
-  <div class="card"><div class="row"><span class="muted">Chỉ kiểm tra dữ liệu của <b>khóa ${esc(c.ten)}</b>. Các mục ở đây <b>không in</b> vào báo cáo nộp Sở. Cảnh báo / ghi chú đã kiểm tra thì bấm <b>Xác nhận</b> (hoặc <b>Giữ theo hồ sơ</b>) để không hiện lại; muốn đổi dữ liệu thì bấm <b>Sửa</b>.</span><span style="flex:1"></span><button class="btn" id="xKT">${ic('download')}Xuất danh sách kiểm tra</button><button class="btn" id="xCC">${ic('download')}Xuất danh sách CCCD cần đối chiếu</button>${c.conflicts&&c.conflicts.length?'<button class="btn" id="clrConf">Xóa ghi nhận xung đột</button>':''}</div></div>
+  <div class="card"><div class="row"><span class="muted">Chỉ kiểm tra dữ liệu của <b>khóa ${esc(c.ten)}</b>. Các mục ở đây <b>không in</b> vào báo cáo nộp Sở. Cảnh báo / ghi chú đã kiểm tra thì bấm <b>Xác nhận</b> (hoặc <b>Giữ theo hồ sơ</b>) để không hiện lại; muốn đổi dữ liệu thì bấm <b>Sửa</b>.</span><span style="flex:1"></span><button class="btn" id="xKT">${ic('download')}Xuất danh sách kiểm tra</button><button class="btn" id="xCC">${ic('download')}Xuất danh sách CCCD cần đối chiếu</button><button class="btn" id="ktTinh" title="Chỉ xem: so 3 số đầu CCCD (mã tỉnh khai sinh) với tỉnh trong địa chỉ, tìm trường hợp nghi gõ nhầm (vd 052 ↔ 082). Không tính lỗi, không chặn xuất file.">🗺 Soát mã tỉnh CCCD (chỉ xem)</button>${c.conflicts&&c.conflicts.length?'<button class="btn" id="clrConf">Xóa ghi nhận xung đột</button>':''}</div></div>
   <div class="card tblwrap"><table><thead><tr><th>Mức</th><th>Họ và tên</th><th class="c">Số định danh</th><th class="c">DS</th><th>Nội dung</th><th class="c">Xử lý</th></tr></thead><tbody>
   ${ck.map(x=>`<tr><td class="lv-${x.lv}">${lab[x.lv]}</td><td>${esc(x.s?x.s.ten:'')}</td><td class="c">${esc(x.s?x.s.cccd:'')}</td><td class="c">${x.s&&x.s.loai?`<span class="tag ${x.s.loai}">${({moi:'Mới',tl:'TL',g:'Ghép'})[x.s.loai]||esc(x.s.loai)}</span>`:''}</td><td style="white-space:normal;min-width:260px">${esc(x.msg)}</td><td class="c" style="white-space:nowrap">${act(x)}</td></tr>`).join('')||'<tr><td colspan="6" class="c muted">Không có vấn đề nào.</td></tr>'}
   </tbody></table></div>
@@ -3403,7 +3481,7 @@ function vKT(v,c,ck){
   v.querySelectorAll('[data-useg]').forEach(b=>b.onclick=()=>{ const st=c.students.find(x=>x.cccd===b.dataset.useg); if(!st) return;
     if(!confirm(`${st.ten}: đổi hạng GPLX từ “${st.hangHS}” (hồ sơ) thành “${st.hangG}” (file GPLX)?\nBáo cáo xuất sau đó sẽ ghi hạng “${st.hangG}”.`)) return;
     audCtx('Kiểm tra dữ liệu','Lấy hạng GPLX theo file GPLX'); st.hangHS=st.hangG; save(); render(); toast(`${st.ten}: đã lấy hạng “${st.hangG}” theo file GPLX.`); });
-  $('#xKT').onclick=()=>exportKT(ck); $('#xCC').onclick=()=>exportCCCD();
+  $('#xKT').onclick=()=>exportKT(ck); $('#xCC').onclick=()=>exportCCCD(); $('#ktTinh').onclick=()=>tinhReport(c);
   if($('#clrConf')) $('#clrConf').onclick=()=>{c.conflicts=[];save();render();};
 }
 
