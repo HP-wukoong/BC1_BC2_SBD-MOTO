@@ -24,10 +24,16 @@ ps = rd('src/installer.ps1'); assert '</script' not in ps.lower()
 html = (src.replace('/*TB_TEMPLATE*/', b64('src/thongbao_mau.xlsx'), 1).replace('/*BCDN_TEMPLATE*/', b64('src/bcdn_mau.docx'), 1).replace('/*BCDT_TEMPLATE*/', b64('src/bcdt_mau.docx'), 1).replace('/*KHDT_TEMPLATE*/', b64('src/khdt_mau.docx'), 1).replace('/*KHDT_PARTS*/', b64('src/khdt_parts.json'), 1)
         .replace('/*PDF_FONT_R*/', b64('src/fonts/LS-Regular.ttf'), 1).replace('/*PDF_FONT_B*/', b64('src/fonts/LS-Bold.ttf'), 1)
         .replace('/*TBP_LOGO*/', b64('src/poster/logo.png'), 1).replace('/*TBP_HDR*/', b64('src/poster/hdr.jpg'), 1).replace('/*TBP_RIDER*/', b64('src/poster/rider.png'), 1)
+        .replace('/*TBP_KIDS*/', b64('src/poster/kids.png'), 1)
+        .replace('/*TBP_ST1*/', b64('src/poster/st1.jpg'), 1)
+        .replace('/*TBP_ST2*/', b64('src/poster/st2.jpg'), 1)
+        .replace('/*TBP_ST3*/', b64('src/poster/st3.jpg'), 1)
+        .replace('/*TBP_ST4*/', b64('src/poster/st4.jpg'), 1)
+        .replace('/*TBP_ST5*/', b64('src/poster/st5.jpg'), 1)
         .replace('/*PS_INSTALLER*/', ps, 1).replace('/*FONTS*/', css, 1).replace('/*XLSX_LIB*/', x, 1).replace('/*EXCELJS_LIB*/', e, 1))
 ver = re.search(r"const VERSIONS=\[\s*\['([^']+)'", src).group(1)
 assert '/*PWA_HEAD*/' in html
-for k in ('PDF_FONT_R', 'PDF_FONT_B', 'TBP_LOGO', 'TBP_HDR', 'TBP_RIDER', 'BCDT_TEMPLATE', 'KHDT_TEMPLATE', 'KHDT_PARTS'): assert '/*' + k + '*/' not in html, k
+for k in ('PDF_FONT_R', 'PDF_FONT_B', 'TBP_LOGO', 'TBP_HDR', 'TBP_RIDER', 'TBP_KIDS', 'TBP_ST1', 'TBP_ST2', 'TBP_ST3', 'TBP_ST4', 'TBP_ST5', 'BCDT_TEMPLATE', 'KHDT_TEMPLATE', 'KHDT_PARTS'): assert '/*' + k + '*/' not in html, k
 
 # 0) Tool Sửa NDSH XML (hiệu chỉnh NOI_DUNG_SH + ảnh chân dung file XML PC-08) — dùng chung thư viện SheetJS
 nd = rd('src/sua_ndsh/app.html'); core = rd('src/sua_ndsh/core.js'); photo = rd('src/sua_ndsh/photo.js')

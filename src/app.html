@@ -343,6 +343,12 @@ details summary{cursor:pointer}
 <script type="text/plain" id="tbpLogo">/*TBP_LOGO*/</script>
 <script type="text/plain" id="tbpHdr">/*TBP_HDR*/</script>
 <script type="text/plain" id="tbpRider">/*TBP_RIDER*/</script>
+<script type="text/plain" id="tbpKids">/*TBP_KIDS*/</script>
+<script type="text/plain" id="tbpSt1">/*TBP_ST1*/</script>
+<script type="text/plain" id="tbpSt2">/*TBP_ST2*/</script>
+<script type="text/plain" id="tbpSt3">/*TBP_ST3*/</script>
+<script type="text/plain" id="tbpSt4">/*TBP_ST4*/</script>
+<script type="text/plain" id="tbpSt5">/*TBP_ST5*/</script>
 <script type="text/plain" id="psInstaller">/*PS_INSTALLER*/</script>
 <script type="text/plain" id="ndshSrc">/*NDSH_EMBED*/</script>
 <script>/*XLSX_LIB*/</script>
@@ -453,6 +459,8 @@ async function syncStore(){
 }
 /* ===== PHIÊN BẢN — mỗi lần sửa tool thì thêm 1 dòng lên đầu ===== */
 const VERSIONS=[
+  ['4.38','30/12/2026',['Thông báo kỳ sát hạch (ảnh / PDF) theo MẪU MỚI: 5 bước có ảnh minh họa (Tập trung · Khai mạc & điểm danh · Quét CCCD & nhận diện sinh trắc học — bắt buộc NĐ 94 · Lý thuyết · Hình) nối bằng mũi tên; khung “Lưu ý quan trọng theo NĐ 94/2026/NĐ-CP”; dòng địa chỉ cơ sở đào tạo; dải vàng đăng ký Bưu điện; “Những lưu ý bắt buộc” 2 cột, icon tự chọn theo nội dung; ô “Nhớ đội mũ bảo hiểm” có ảnh; bỏ dòng đề nghị (vẫn bật lại được). Mọi chữ, ảnh vẫn sửa được; ảnh từng bước thay được riêng',
+    'Chữ đã sửa theo mẫu cũ được cất lại (không xóa) để mẫu mới hiện đúng nội dung mới; ảnh riêng đã đặt (logo, ảnh đầu trang…) giữ nguyên']],
   ['4.37','26/12/2026',['Kiểm tra dữ liệu: nút “🗺 Soát mã tỉnh CCCD (chỉ xem)” — so 3 số đầu CCCD (tỉnh khai sinh) với tỉnh trong địa chỉ cư trú, có tính sáp nhập tỉnh 01/07/2025; đưa lên đầu trường hợp mã không tồn tại và NGHI GÕ NHẦM (mã địa phương gõ theo thói quen trong khi địa chỉ ở tỉnh xa có mã lệch 1 chữ số, vd ghi 052 thay vì 082 Tiền Giang); người ở địa phương sinh tỉnh khác (vd Quảng Ngãi 051) để riêng chỉ để biết. Không tính lỗi, không chặn xuất file, không đổi dữ liệu']],
   ['4.36','25/12/2026',['DS thi lại SH lần đầu: dấu vết “bị loại” ở khóa trước lấy thêm nguồn thứ 2 — người có trong BC2 khóa đó nhưng KHÔNG có trong danh sách SBD khóa thi (bị PC-08 hoặc công ty loại), bên cạnh nguồn đánh loại ở BC1; sao chép danh sách có cột Khóa trước',
     'Đối chiếu danh sách SBD: người có trong BC2 mà vắng trong danh sách thi được ghi rõ là thường do PC-08 / công ty loại — khóa sau đăng ký lại thì ghi chú SH lần đầu']],
@@ -3349,39 +3357,46 @@ function copyText(t){
 /* ===== THÔNG BÁO KỲ SÁT HẠCH dạng ẢNH / PDF (theo mẫu poster) — mọi chữ, ảnh đều sửa được; vẽ bằng canvas, xuất PNG gửi Zalo và PDF in A4 ===== */
 const TBP_DEF={
   cty1:'CÔNG TY CỔ PHẦN ĐÀO TẠO VÀ DỊCH VỤ GTVT', cty2:'BÌNH ĐỊNH', ctySlogan:'An toàn hôm nay – Vững chắc ngày mai',
-  tb:'THÔNG BÁO', tieuDe:'KỲ SÁT HẠCH CẤP GIẤY PHÉP LÁI XE', hang:'HẠNG A1', pill:'LÁI XE AN TOÀN',
+  tb:'THÔNG BÁO', tieuDe:'KỲ SÁT HẠCH CẤP GIẤY PHÉP\nLÁI XE', hang:'HẠNG A1', pill:'',
+  addr:'Địa chỉ: Cơ sở Đào tạo lái xe Hoài Nhơn - KP. An Dưỡng 1 - P. Hoài Đức - Tx. Hoài Nhơn - T. Bình Định',
   tuTin:'Tự tin\nVượt qua\nKỳ thi!', badge1:'HẠNG A1', badge2:'(Xe mô tô đến 125cm³)',
   i1l:'NGÀY SÁT HẠCH', i1v:'{NGAY}', i1s:'({THU})',
   i2l:'THỜI GIAN TẬP TRUNG', i2v:'{TAP_TRUNG}', i2s:'(Có mặt đúng giờ tập trung)',
   i3l:'GIỜ KHAI MẠC', i3v:'{KHAI_MAC}', i3s:'(Tại Hội trường)',
   i4l:'ĐIỂM DANH SÁT HẠCH LẠI', i4v:'{DIEM_DANH}', i4s:'(Học viên thi lại)',
-  wT:'LƯU Ý QUAN TRỌNG CHO HỌC VIÊN SÁT HẠCH LẠI',
-  wB:'Học viên **SÁT HẠCH LẠI** (thi lại 1 hay nhiều nội dung) **PHẢI CÓ MẶT ĐÚNG {DIEM_DANH}** ngày sát hạch.\nHội đồng sát hạch **điểm danh đầu buổi thi** – chỉ áp dụng cho học viên sát hạch lại.\nHọc viên sát hạch lại không có mặt khi điểm danh sẽ **KHÔNG ĐƯỢC** thực hiện phần thi của mình.',
-  sH:'CÁC BƯỚC THỰC HIỆN',
-  s1t:'TẬP TRUNG – HỘI TRƯỜNG', s1g:'{TAP_TRUNG}', s1b:'Có mặt tại **Hội trường – {DIA_DIEM}**.\nKiểm tra danh sách, thực hiện thủ tục.\nNghe phổ biến quy trình sát hạch.',
-  s2t:'KHAI MẠC – ĐIỂM DANH', s2g:'{KHAI_MAC}', s2m:'KHAI MẠC', s2b:'Khai mạc kỳ sát hạch tại Hội trường.\n**Điểm danh** đối với học viên **sát hạch lại** ({DIEM_DANH}).\nMỗi phần thi xong, ký đầy đủ biên bản bài thi.',
-  s3t:'SÁT HẠCH LÝ THUYẾT', s3g:'', s3b:'Khi được gọi tên (**theo SBD từ nhỏ đến lớn**), di chuyển từ Hội trường đến khu vực chờ/phòng thi.\nThi xong chờ tại khu vực cán bộ hướng dẫn.\nKhông đạt Lý thuyết: **dừng sát hạch** theo quy định.',
-  s4t:'SÁT HẠCH HÌNH', s4g:'', s4b:'Đạt Lý thuyết → di chuyển đến khu vực Hình, **đợi gọi tên**, lên xe theo hướng dẫn.\nThi lại Hình / miễn Lý thuyết: tập trung tại khu vực Hình.\n**ĐẠT Hình** → nhận phiếu hẹn GPLX tại Phòng tổng hợp.',
-  vang:'**Cần chuyển phát GPLX về nhà?** Đăng ký tại Phòng tổng hợp khi nhận phiếu hẹn.',
+  wT:'LƯU Ý QUAN TRỌNG THEO NGHỊ ĐỊNH 94/2026/NĐ-CP',
+  wB:'**BẮT BUỘC:** Công dân phải mang theo Thẻ CCCD gắn chip gốc để quét nhận diện sinh trắc học.\nHọc viên phải **ĐẾN TẬN NƠI**, quét CCCD và quét khuôn mặt tại thiết bị xác thực (EcoTek).\nHọc viên sát hạch lại không có mặt khi điểm danh và không quét nhận diện sẽ **KHÔNG ĐƯỢC** dự thi.',
+  sH:'CÁC BƯỚC THỰC HIỆN KỲ THI',
+  s1t:'TẬP TRUNG', s1r:'', s1g:'{TAP_TRUNG}', s1b:'Có mặt tại Hội trường - {DIA_DIEM}.\nKiểm tra danh sách, chuẩn bị sẵn Thẻ CCCD gắn chip gốc.\nNghe phổ biến quy trình sát hạch.',
+  s2t:'KHAI MẠC & ĐIỂM DANH', s2r:'', s2g:'{KHAI_MAC}', s2m:'KHAI MẠC\nKỲ SÁT HẠCH', s2b:'Khai mạc kỳ sát hạch tại Hội trường.\nĐiểm danh học viên thi lại ({DIEM_DANH}).\nNhận số báo danh (SBD) và hướng dẫn vị trí quét nhận diện.',
+  s3t:'QUÉT CCCD & NHẬN DIỆN SINH TRẮC HỌC', s3r:'(BẮT BUỘC - NĐ 94)', s3g:'', s3b:'Xuất trình, cắm CCCD gắn chip vào thiết bị quét EcoTek.\nNhìn thẳng camera để quét khuôn mặt đối chiếu dữ liệu sinh trắc học.\nXác thực thành công mới được vào phòng thi.',
+  s4t:'SÁT HẠCH LÝ THUYẾT', s4r:'', s4g:'', s4b:'Xác thực lại tại thiết bị trước cửa phòng thi.\nVào phòng thi làm bài lý thuyết trên máy tính.\nĐạt lý thuyết → Di chuyển đến khu vực thi thực hành.',
+  s5t:'SÁT HẠCH HÌNH', s5r:'', s5g:'', s5b:'Đợi gọi tên theo SBD, nhận xe thi thực hành.\nThi sát hạch thực hành trên xe gắn chip chấm điểm.\n**ĐẠT HÌNH** → Nhận phiếu hẹn GPLX tại Phòng Tổng hợp.',
+  vang:'Đăng ký **BƯU ĐIỆN** chuyển phát GPLX về nhà tại vị trí phía sau Phòng Tổng hợp khi nhận phiếu hẹn.',
   lT:'NHỮNG LƯU Ý BẮT BUỘC',
-  lB:'Học viên **mang theo Thẻ căn cước**. Học viên đã có **GPLX ô tô** phải mang theo GPLX ô tô.\n**TUYỆT ĐỐI KHÔNG MANG ĐIỆN THOẠI DI ĐỘNG** và các thiết bị thu, phát sóng vào phòng sát hạch Lý thuyết cũng như khi lên xe sát hạch.\nDi chuyển theo **hướng dẫn của cán bộ phụ trách**.\n**Không tự ý rời khu vực chờ**, không chen lấn, gây mất trật tự trong quá trình sát hạch.\nThực hiện đúng trình tự **Lý thuyết → Hình**. Không đạt nội dung nào thì dừng sát hạch nội dung tiếp theo.',
-  mT:'TRƯỚC KHI LÊN XE SÁT HẠCH\nĐỘI MŨ BẢO HIỂM', mB:'Đội mũ bảo hiểm **đúng tiêu chuẩn** và **cài quai mũ đúng quy cách** trước khi lên xe sát hạch.', mS:'An toàn\nlà trên hết!',
-  note:'★ ĐỀ NGHỊ TOÀN THỂ HỌC VIÊN NGHIÊM TÚC THỰC HIỆN, ĐỂ KỲ SÁT HẠCH DIỄN RA AN TOÀN, THUẬN LỢI VÀ ĐÚNG QUY ĐỊNH ★',
+  lB:'Học viên mang theo Thẻ căn cước công dân gắn chip. Học viên đã có GPLX ô tô phải mang theo GPLX ô tô.\n**TUYỆT ĐỐI KHÔNG MANG ĐIỆN THOẠI DI ĐỘNG** và các thiết bị thu, phát sóng vào phòng thi.\nDi chuyển theo hướng dẫn của sát hạch viên.\nKhông tự ý rời khu vực chờ, không chen lấn gây mất trật tự.\nTuân thủ nghiêm quy trình quét CCCD và nhận diện khuôn mặt.',
+  mT:'NHỚ ĐỘI MŨ BẢO HIỂM\nTRƯỚC KHI LÊN XE SÁT HẠCH', mB:'', mS:'An toàn\nlà trên hết!',
+  note:'',
   fSlogan:'Đồng hành cùng bạn trên mọi nẻo đường', fRight:'Lái xe an toàn là bảo vệ\nchính bạn và túi tiền\ncủa người thân!'
 };
 const TBP_F=[
-  ['Đầu trang',[['cty1','Tên công ty (dòng 1)'],['cty2','Tên công ty (dòng 2, chữ lớn)'],['ctySlogan','Khẩu hiệu dưới tên công ty'],['tb','Băng đỏ'],['tieuDe','Tiêu đề',1],['hang','Hạng (chữ vàng lớn)'],['pill','Nhãn nhỏ'],['tuTin','Chữ góc phải (mỗi dòng 1 hàng)',1],['badge1','Huy hiệu — dòng 1'],['badge2','Huy hiệu — dòng 2']]],
+  ['Đầu trang',[['cty1','Tên công ty (dòng 1)'],['cty2','Tên công ty (dòng 2, chữ lớn)'],['ctySlogan','Khẩu hiệu dưới tên công ty'],['tb','Băng đỏ'],['tieuDe','Tiêu đề',1],['hang','Hạng (chữ vàng lớn)'],['addr','Dòng địa chỉ (vạch vàng)',1],['tuTin','Chữ góc phải',1],['badge1','Huy hiệu — dòng 1'],['badge2','Huy hiệu — dòng 2']]],
   ['4 ô thông tin',[['i1l','Ô 1 — nhãn'],['i1v','Ô 1 — giá trị'],['i1s','Ô 1 — ghi chú'],['i2l','Ô 2 — nhãn'],['i2v','Ô 2 — giá trị'],['i2s','Ô 2 — ghi chú'],['i3l','Ô 3 — nhãn'],['i3v','Ô 3 — giá trị'],['i3s','Ô 3 — ghi chú'],['i4l','Ô 4 — nhãn'],['i4v','Ô 4 — giá trị'],['i4s','Ô 4 — ghi chú']]],
-  ['Lưu ý cho học viên sát hạch lại',[['wT','Tiêu đề'],['wB','Các ý (mỗi dòng 1 ý)',1]]],
-  ['Các bước thực hiện',[['sH','Tiêu đề phần'],['s1t','Bước 1 — tên'],['s1g','Bước 1 — giờ (nhãn vàng, để trống = không hiện)'],['s1b','Bước 1 — các ý',1],['s2t','Bước 2 — tên'],['s2g','Bước 2 — giờ'],['s2m','Bước 2 — chữ trên màn hình'],['s2b','Bước 2 — các ý',1],['s3t','Bước 3 — tên'],['s3g','Bước 3 — giờ'],['s3b','Bước 3 — các ý',1],['s4t','Bước 4 — tên'],['s4g','Bước 4 — giờ'],['s4b','Bước 4 — các ý (ý cuối dấu tích xanh lá)',1]]],
+  ['Khung lưu ý quan trọng',[['wT','Tiêu đề'],['wB','Các ý (mỗi dòng 1 ý)',1]]],
+  ['Các bước thực hiện (5 bước)',[['sH','Tiêu đề phần'],
+    ...[1,2,3,4,5].flatMap(i=>[[`s${i}t`,`Bước ${i} — tên`],[`s${i}r`,`Bước ${i} — dòng đỏ dưới tên (để trống = không hiện)`],[`s${i}g`,`Bước ${i} — giờ (nhãn vàng, để trống = không hiện)`],...(i===2?[['s2m','Bước 2 — chữ trên màn hình (ảnh mặc định)',1]]:[]),[`s${i}b`,`Bước ${i} — các ý`,1]])]],
   ['Dải vàng',[['vang','Nội dung',1]]],
-  ['Những lưu ý bắt buộc',[['lT','Tiêu đề'],['lB','Các ý (mỗi dòng 1 ý, tối đa 6)',1]]],
-  ['Ô mũ bảo hiểm',[['mT','Tiêu đề',1],['mB','Nội dung',1],['mS','Khẩu hiệu',1]]],
-  ['Chân trang',[['note','Dòng đề nghị',1],['fSlogan','Khẩu hiệu dưới tên công ty'],['fRight','Câu bên phải',1]]]];
-const TBP_SLOT={logo:['Logo công ty','tbpLogo','image/png'],hdr:['Ảnh đầu trang (bên phải)','tbpHdr','image/jpeg'],rider1:['Ảnh ô “Lưu ý sát hạch lại”','tbpRider','image/png'],rider2:['Ảnh ô mũ bảo hiểm','tbpRider','image/png']};
+  ['Những lưu ý bắt buộc',[['lT','Tiêu đề'],['lB','Các ý (mỗi dòng 1 ý, tối đa 6 — 2 cột)',1]]],
+  ['Ô mũ bảo hiểm',[['mT','Tiêu đề',1],['mB','Nội dung (để trống = không hiện)',1],['mS','Khẩu hiệu',1]]],
+  ['Chân trang',[['note','Dòng đề nghị phía trên chân trang (để trống = không hiện)',1],['fSlogan','Khẩu hiệu dưới tên công ty'],['fRight','Câu bên phải',1]]]];
+const TBP_SLOT={logo:['Logo công ty','tbpLogo','image/png'],hdr:['Ảnh đầu trang (bên phải)','tbpHdr','image/jpeg'],rider1:['Ảnh khung lưu ý quan trọng','tbpRider','image/png'],
+  st1:['Ảnh bước 1 — Tập trung','tbpSt1','image/jpeg'],st2:['Ảnh bước 2 — Khai mạc & điểm danh','tbpSt2','image/jpeg'],st3:['Ảnh bước 3 — Quét CCCD & nhận diện','tbpSt3','image/jpeg'],
+  st4:['Ảnh bước 4 — Lý thuyết','tbpSt4','image/jpeg'],st5:['Ảnh bước 5 — Hình','tbpSt5','image/jpeg'],rider2:['Ảnh ô mũ bảo hiểm','tbpKids','image/png']};
 const TBP_C={navy:'#0b2a5c',navy2:'#17428c',blue:'#1f62d0',red:'#d7262e',red2:'#a8141b',yel:'#ffcf33',ink:'#1b2433',gray:'#5b6577',bg:'#eef3fb',green:'#1f9d48'};
 const TBP_W=900, TBP_H=1273;
-function tbpState(){ const P=DB.tbPoster=DB.tbPoster||{}; P.t=P.t||{}; P.img=P.img||{}; P.hide=P.hide||{}; return P; }
+function tbpState(){ const P=DB.tbPoster=DB.tbPoster||{}; P.t=P.t||{}; P.img=P.img||{}; P.hide=P.hide||{};
+  if(P.ver!==2){ if(Object.keys(P.t).length) P.tCu={...P.t,_luc:new Date().toISOString()}; P.t={}; P.ver=2; }   // v4.38 mẫu mới (5 bước, NĐ 94): chữ đã sửa theo mẫu cũ cất ở tCu
+  return P; }
 function tbpTexts(){ return {...TBP_DEF,...tbpState().t}; }
 const TBP_THU=['Chủ nhật','Thứ Hai','Thứ Ba','Thứ Tư','Thứ Năm','Thứ Sáu','Thứ Bảy'];
 function tbpVars(V){ const d=parseVN(V.ngay); return {NGAY:V.ngay||'', THU:d?TBP_THU[d.getDay()]:'', TAP_TRUNG:V.tapTrung||'', KHAI_MAC:V.khaiMac||'', DIEM_DANH:V.diemDanh||'', DIA_DIEM:V.diaDiem||''}; }
@@ -3433,7 +3448,10 @@ const TBP_IC={
   phone:'M8 2.5h8a1.5 1.5 0 0 1 1.5 1.5v16a1.5 1.5 0 0 1-1.5 1.5H8A1.5 1.5 0 0 1 6.5 20V4A1.5 1.5 0 0 1 8 2.5z M11 18.5h2',
   user:'M12 12a4 4 0 1 0 0-8a4 4 0 0 0 0 8z M5 21a7 7 0 0 1 14 0',
   file:'M6 2.5h9l4 4V21.5H6z M14.5 2.5v4.5h4.5 M9 12h7 M9 15.5h7 M9 19h4',
-  star:'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z'};
+  star:'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z',
+  walk:'M13 4.5a1.8 1.8 0 1 0 0-.1z M10 21l2.5-6 2.5 2.5V21 M12.5 15l-1-5.5 3.5 1.5 2 3 M11.5 9.5L8 11.5V15',
+  noentry:'M12 5a1.6 1.6 0 1 0 0-.1z M10 20l1.5-6.5 2.5 2V20 M11.5 13.5l-.5-5 3 .5 1.5 3',
+  scan:'M7 2.5h10v19H7z M9.5 6h5v5h-5z M9.5 14h5 M9.5 17h3 M19.5 8a5 5 0 0 1 0 7 M21.5 6a8 8 0 0 1 0 11'};
 function tbpIc(ctx,k,x,y,s,col,lw){ ctx.save(); ctx.translate(x,y); ctx.scale(s/24,s/24); ctx.strokeStyle=col; ctx.lineWidth=lw||2.2; ctx.lineCap='round'; ctx.lineJoin='round'; ctx.stroke(new Path2D(TBP_IC[k])); ctx.restore(); }
 function tbpCheck(ctx,x,y,s,col){ ctx.save(); ctx.beginPath(); ctx.arc(x+s/2,y+s/2,s/2,0,7); ctx.fillStyle=col; ctx.fill(); ctx.restore(); tbpIc(ctx,'chk',x,y,s,'#fff',3); }
 function tbpImgDraw(ctx,im,x,y,w,h,mode){ if(!im) return; const r=mode==='cover'?Math.max(w/im.width,h/im.height):Math.min(w/im.width,h/im.height); const dw=im.width*r, dh=im.height*r;
@@ -3494,7 +3512,9 @@ async function tbpDraw(cv,scale,V){
   ctx.restore();
   tbpBlock(ctx,{items:lines(T.tieuDe),x:22,y:176,w:430,h:64,size:25,wt:800,c:'#fff',lh:1.22,va:'m',base:.9,label:'Tiêu đề',min:.6});
   tbpBlock(ctx,{text:T.hang,x:22,y:242,w:425,h:66,size:66,wt:900,c:C.yel,lh:1,va:'m',base:.86,label:'Hạng',min:.5});
-  if(String(T.pill).trim()){ ctx.font=tbpF(800,13,1); const pw=Math.min(300,ctx.measureText(T.pill).width+34);
+  if(String(T.addr||'').trim()){ ctx.fillStyle=C.yel; ctx.fillRect(22,312,4,36);
+    tbpBlock(ctx,{text:T.addr,x:34,y:310,w:418,h:40,size:11.5,wt:600,c:'#fff',lh:1.3,va:'m',label:'Dòng địa chỉ',min:.62}); }
+  else if(String(T.pill).trim()){ ctx.font=tbpF(800,13,1); const pw=Math.min(300,ctx.measureText(T.pill).width+34);
     tbpRR(ctx,22,316,pw,28,6); ctx.fillStyle='rgba(255,255,255,.13)'; ctx.fill(); ctx.fillStyle=C.yel; ctx.fillRect(22,316,4,28);
     tbpBlock(ctx,{text:T.pill,x:36,y:316,w:pw-24,h:28,size:13,wt:800,it:1,c:'#fff',va:'m',base:.92,label:'Nhãn nhỏ',min:.6}); }
   const tt=tbpBlock(ctx,{items:[lines(T.tuTin).join('\n')].flatMap(s=>s.split('\n')),x:640,y:12,w:244,h:88,size:23,wt:800,it:1,c:C.navy,lh:1.13,al:'r',label:'Chữ góc phải',min:.55});
@@ -3515,62 +3535,70 @@ async function tbpDraw(cv,scale,V){
     tbpBlock(ctx,{text:T[`i${i+1}l`],x:x+54,y:374,w:w-62,h:28,size:11.5,wt:800,c:C.navy,lh:1.12,va:'b',label:`Ô ${i+1} — nhãn`,min:.65});
     tbpBlock(ctx,{text:T[`i${i+1}v`],x:x+54,y:403,w:w-62,h:30,size:26,wt:800,c:C.red,va:'m',base:.9,label:`Ô ${i+1} — giá trị`,min:.5});
     tbpBlock(ctx,{text:T[`i${i+1}s`],x:x+54,y:433,w:w-62,h:15,size:10.5,wt:500,c:C.gray,label:`Ô ${i+1} — ghi chú`,min:.6}); }
-  /* lưu ý sát hạch lại */
+  /* lưu ý quan trọng */
   tbpCard(ctx,22,474,856,92,12,'#fff1f2','#f3a5ab');
   ctx.font=tbpF(800,13.5); const tw=Math.min(700,ctx.measureText(T.wT).width+48);
   const gw=ctx.createLinearGradient(0,460,0,488); gw.addColorStop(0,'#ec3a3f'); gw.addColorStop(1,C.red2);
-  tbpRR(ctx,34,460,tw,28,8); ctx.fillStyle=gw; ctx.fill(); tbpIc(ctx,'alert',43,465,18,'#fff',2.4);
-  tbpBlock(ctx,{text:T.wT,x:68,y:460,w:tw-40,h:28,size:13.5,wt:800,c:'#fff',va:'m',base:.92,label:'Lưu ý sát hạch lại — tiêu đề',min:.6});
-  tbpBlock(ctx,{items:lines(T.wB),x:44,y:494,w:694,h:66,size:12.5,wt:500,wb:800,c:C.ink,hc:C.red,ind:14,gap:.2,lh:1.3,label:'Lưu ý sát hạch lại — các ý',min:.66,
+  tbpRR(ctx,34,460,tw,28,14); ctx.fillStyle=gw; ctx.fill(); tbpIc(ctx,'alert',43,465,18,'#fff',2.4);
+  tbpBlock(ctx,{text:T.wT,x:68,y:460,w:tw-40,h:28,size:13.5,wt:800,c:'#fff',va:'m',base:.92,label:'Lưu ý quan trọng — tiêu đề',min:.6});
+  tbpBlock(ctx,{items:lines(T.wB),x:44,y:494,w:694,h:66,size:12.5,wt:500,wb:800,c:C.ink,hc:C.red,ind:14,gap:.2,lh:1.3,label:'Lưu ý quan trọng — các ý',min:.66,
     mark:(c,x,by,sz)=>{ c.fillStyle=C.red; c.beginPath(); c.arc(x+4,by-sz*.33,2.7,0,7); c.fill(); }});
   tbpImgDraw(ctx,IM.rider1,750,450,126,114,'contain');
-  /* các bước */
+  /* 5 bước thực hiện */
   ctx.font=tbpF(800,19); const hw=Math.min(560,ctx.measureText(T.sH).width+64);
   ctx.beginPath(); ctx.moveTo(22,576); ctx.lineTo(22+hw,576); ctx.lineTo(22+hw+16,606); ctx.lineTo(22,606); ctx.closePath(); ctx.fillStyle=C.navy; ctx.fill();
   tbpBlock(ctx,{text:T.sH,x:40,y:576,w:hw-24,h:30,size:19,wt:800,c:'#fff',va:'m',base:.9,label:'Các bước — tiêu đề',min:.6});
-  const cw=(856-3*22)/4, ART=['#e8f0fd','#fdeceb','#eaf0f8','#eef2ee'];
-  for(let i=0;i<4;i++){ const x=22+i*(cw+22), y=614, h=262;
-    tbpCard(ctx,x,y,cw,h,12,'#fff','#dde6f3',1);
-    if(i<3){ ctx.fillStyle=C.blue; ctx.beginPath(); ctx.moveTo(x+cw+7,y+h/2-8); ctx.lineTo(x+cw+16,y+h/2); ctx.lineTo(x+cw+7,y+h/2+8); ctx.closePath(); ctx.fill(); }
-    ctx.fillStyle=C.navy; ctx.beginPath(); ctx.arc(x+25,y+26,15,0,7); ctx.fill(); ctx.fillStyle='#fff'; ctx.font=tbpF(800,15); ctx.textAlign='center'; ctx.fillText(String(i+1),x+25,y+31.5); ctx.textAlign='left';
-    tbpBlock(ctx,{text:T[`s${i+1}t`],x:x+48,y:y+10,w:cw-56,h:32,size:12.5,wt:800,c:C.navy,lh:1.12,va:'m',base:.9,label:`Bước ${i+1} — tên`,min:.6});
-    tbpRR(ctx,x+10,y+50,cw-20,80,8); ctx.fillStyle=ART[i]; ctx.fill(); tbpArt(ctx,i,x+10,y+50,cw-20,80,T);
-    const gt=String(T[`s${i+1}g`]||'').trim();
-    if(gt){ ctx.font=tbpF(800,12); const bw=Math.min(cw-30,ctx.measureText(gt).width+20); tbpRR(ctx,x+16,y+55,bw,21,10.5); ctx.fillStyle=C.yel; ctx.fill();
-      tbpBlock(ctx,{text:gt,x:x+26,y:y+55,w:bw-20,h:21,size:12,wt:800,c:C.navy,va:'m',base:.9,label:`Bước ${i+1} — giờ`,min:.6}); }
-    const its=lines(T[`s${i+1}b`]);
-    tbpBlock(ctx,{items:its,x:x+11,y:y+138,w:cw-20,h:116,size:11.3,wt:500,wb:800,c:C.ink,hc:C.red,ind:17,gap:.32,lh:1.3,label:`Bước ${i+1} — các ý`,min:.68,
-      mark:(c,mx,by,sz,ii)=>tbpCheck(c,mx,by-sz*.82,12,i===3&&ii===its.filter(s=>s.trim()).length-1?C.green:C.blue)}); }
+  const NS=5, gap=13, cw=(856-(NS-1)*gap)/NS, sy=614, sh=322, ART=['#e8f0fd','#fdeceb','#fff6e5','#eaf0f8','#eef6ee'];
+  for(let i=0;i<NS;i++){ const x=22+i*(cw+gap), n=i+1, IMG=IM['st'+n];
+    tbpCard(ctx,x,sy,cw,sh,12,'#fff','#dde6f3',1);
+    if(i<NS-1){ ctx.fillStyle=C.blue; ctx.beginPath(); ctx.moveTo(x+cw+3,sy+140); ctx.lineTo(x+cw+10.5,sy+148); ctx.lineTo(x+cw+3,sy+156); ctx.closePath(); ctx.fill(); }
+    ctx.fillStyle=C.navy; ctx.beginPath(); ctx.arc(x+21,sy+24,14,0,7); ctx.fill(); ctx.fillStyle='#fff'; ctx.font=tbpF(800,15); ctx.textAlign='center'; ctx.fillText(String(n),x+21,sy+29.5); ctx.textAlign='left';
+    const rr=String(T[`s${n}r`]||'').trim(), gt=String(T[`s${n}g`]||'').trim();
+    tbpBlock(ctx,{text:T[`s${n}t`],x:x+40,y:sy+8,w:cw-46,h:rr?46:54,size:12.5,wt:800,c:C.navy,lh:1.12,va:'m',base:.9,label:`Bước ${n} — tên`,min:.6});
+    if(rr) tbpBlock(ctx,{text:rr,x:x+6,y:sy+56,w:cw-12,h:18,size:12,wt:800,c:C.red,al:'c',va:'m',base:.9,label:`Bước ${n} — dòng đỏ`,min:.6});
+    if(gt){ ctx.font=tbpF(800,12.5); const bw=Math.min(cw-24,ctx.measureText(gt).width+22), gy=sy+(rr?76:62); tbpRR(ctx,x+12,gy,bw,22,11); ctx.fillStyle=C.yel; ctx.fill();
+      tbpBlock(ctx,{text:gt,x:x+23,y:gy,w:bw-22,h:22,size:12.5,wt:800,c:C.navy,va:'m',base:.9,label:`Bước ${n} — giờ`,min:.6}); }
+    const ix=x+8, iy=sy+100, iw=cw-16, ih=Math.round(iw/1.28);
+    ctx.save(); tbpRR(ctx,ix,iy,iw,ih,8); ctx.fillStyle=ART[i]; ctx.fill(); ctx.clip(); if(IMG) tbpImgDraw(ctx,IMG,ix,iy,iw,ih,'cover'); ctx.restore();
+    if(n===2&&IMG&&!tbpState().img.st2&&String(T.s2m||'').trim())   // chữ trên màn hình của ảnh mặc định bước 2 (sửa được)
+      tbpBlock(ctx,{items:lines(T.s2m),x:ix+iw*0.425,y:iy+ih*0.215,w:iw*0.30,h:ih*0.205,size:9.5,wt:800,c:C.navy,lh:1.1,al:'c',va:'m',base:.9,label:'Bước 2 — chữ trên màn hình',min:.55});
+    const its=lines(T[`s${n}b`]), nIt=its.filter(s=>s.trim()).length;
+    tbpBlock(ctx,{items:its,x:x+8,y:iy+ih+8,w:cw-14,h:sy+sh-(iy+ih+8)-6,size:11,wt:500,wb:800,c:C.ink,hc:n===NS?C.green:C.red,ind:10,gap:.25,lh:1.26,label:`Bước ${n} — các ý`,min:.66,
+      mark:(c,mx,by,sz,ii)=>{ c.fillStyle=n===NS&&ii===nIt-1?C.green:C.navy; c.beginPath(); c.arc(mx+3,by-sz*.33,2.4,0,7); c.fill(); }}); }
   /* dải vàng */
-  tbpRR(ctx,22,884,856,26,8); ctx.fillStyle='#fff7d9'; ctx.fill(); ctx.setLineDash([5,4]); ctx.strokeStyle='#e9b923'; ctx.lineWidth=1.3; ctx.stroke(); ctx.setLineDash([]);
-  ctx.fillStyle='#f2b705'; ctx.beginPath(); ctx.arc(40,897,9,0,7); ctx.fill(); ctx.fillStyle='#fff'; ctx.font=tbpF(900,13); ctx.textAlign='center'; ctx.fillText('!',40,902); ctx.textAlign='left';
-  tbpBlock(ctx,{text:T.vang,x:56,y:884,w:812,h:26,size:12,wt:500,wb:800,it:1,c:C.ink,hc:C.navy,va:'m',base:.92,label:'Dải vàng',min:.6});
-  /* những lưu ý bắt buộc */
-  tbpCard(ctx,22,918,510,226,12,'#fff',null,1);
-  ctx.font=tbpF(800,14); const lw=Math.min(480,ctx.measureText(T.lT).width+36); tbpRR(ctx,36,928,lw,28,14); ctx.fillStyle=C.navy; ctx.fill();
-  tbpBlock(ctx,{text:T.lT,x:54,y:928,w:lw-36,h:28,size:14,wt:800,c:'#fff',va:'m',base:.92,label:'Lưu ý bắt buộc — tiêu đề',min:.6});
-  const LI=lines(T.lB).filter(s=>s.trim()).slice(0,6), LIC=['id','phone','user','users','file','star'], sl=LI.length?(1136-964)/LI.length:0;
+  tbpRR(ctx,22,944,856,26,8); ctx.fillStyle='#fff7d9'; ctx.fill(); ctx.setLineDash([5,4]); ctx.strokeStyle='#e9b923'; ctx.lineWidth=1.3; ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle='#f2b705'; ctx.beginPath(); ctx.arc(40,957,9,0,7); ctx.fill(); ctx.fillStyle='#fff'; ctx.font=tbpF(900,13); ctx.textAlign='center'; ctx.fillText('!',40,962); ctx.textAlign='left';
+  tbpBlock(ctx,{text:T.vang,x:56,y:944,w:812,h:26,size:12,wt:500,wb:800,it:1,c:C.ink,hc:C.navy,va:'m',base:.92,label:'Dải vàng',min:.6});
+  /* những lưu ý bắt buộc — 2 cột, icon theo nội dung */
+  const hasNote=!!String(T.note||'').trim(), bY=978, bH=hasNote?142:162;
+  tbpCard(ctx,22,bY,508,bH,12,'#fff',null,1);
+  ctx.font=tbpF(800,14); const lw=Math.min(480,ctx.measureText(T.lT).width+36); tbpRR(ctx,34,bY+10,lw,28,14); ctx.fillStyle=C.navy; ctx.fill();
+  tbpBlock(ctx,{text:T.lT,x:52,y:bY+10,w:lw-36,h:28,size:14,wt:800,c:'#fff',va:'m',base:.92,label:'Lưu ý bắt buộc — tiêu đề',min:.6});
+  const LI=lines(T.lB).filter(s=>s.trim()).slice(0,6), nL=Math.ceil(LI.length/2), rowH=nL?(bY+bH-6-(bY+46))/nL:0;
   if(lines(T.lB).filter(s=>s.trim()).length>6) TBP_WARN.push('Lưu ý bắt buộc — quá 6 ý (chỉ in 6 ý đầu)');
-  LI.forEach((s,k)=>{ const yy=964+k*sl, ic=LIC[k]||'star';
-    tbpRR(ctx,36,yy+sl/2-14,28,28,7); ctx.fillStyle=ic==='phone'?'#fde7e8':'#e6efff'; ctx.fill(); tbpIc(ctx,ic,40,yy+sl/2-10,20,ic==='phone'?C.red:C.blue,2.1);
-    if(ic==='phone'){ ctx.strokeStyle=C.red; ctx.lineWidth=2.2; ctx.beginPath(); ctx.moveTo(41,yy+sl/2+9); ctx.lineTo(59,yy+sl/2-9); ctx.stroke(); }
-    tbpBlock(ctx,{text:s,x:74,y:yy+1,w:446,h:sl-2,size:11.5,wt:500,wb:800,c:C.ink,hc:C.red,lh:1.27,va:'m',label:`Lưu ý bắt buộc — ý ${k+1}`,min:.65}); });
+  const icOf=t=>{ const n=norm(t); return /dien thoai/.test(n)?'phone':/quet|nhan dien|sinh trac/.test(n)?'scan':/can cuoc|cccd|gplx|giay phep/.test(n)?'id':/roi khu|chen lan|trat tu/.test(n)?'noentry':/di chuyen|huong dan/.test(n)?'walk':'star'; };
+  LI.forEach((t,k)=>{ const col=k<nL?0:1, row=k<nL?k:k-nL, xx=col?306:34, ww=col?214:264, yy=bY+46+row*rowH, ic=icOf(t), red=ic==='phone'||ic==='noentry';
+    tbpRR(ctx,xx,yy+rowH/2-15,30,30,7); ctx.fillStyle=red?'#fde7e8':'#e6efff'; ctx.fill(); tbpIc(ctx,ic,xx+4,yy+rowH/2-11,22,red?C.red:C.navy,2.1);
+    if(red){ ctx.strokeStyle=C.red; ctx.lineWidth=2.2; ctx.beginPath(); ctx.arc(xx+15,yy+rowH/2,12,0,7); ctx.stroke(); ctx.beginPath(); ctx.moveTo(xx+6.5,yy+rowH/2+8.5); ctx.lineTo(xx+23.5,yy+rowH/2-8.5); ctx.stroke(); }
+    tbpBlock(ctx,{text:t,x:xx+38,y:yy+1,w:ww-38,h:rowH-2,size:11,wt:500,wb:800,c:C.ink,hc:C.red,lh:1.24,va:'m',label:`Lưu ý bắt buộc — ý ${k+1}`,min:.62}); });
   /* mũ bảo hiểm */
-  const gm=ctx.createLinearGradient(546,918,878,1144); gm.addColorStop(0,'#0a2552'); gm.addColorStop(1,C.navy2);
-  tbpCard(ctx,546,918,332,226,12,gm,null,1);
-  tbpBlock(ctx,{items:lines(T.mT),x:564,y:930,w:298,h:46,size:17,wt:800,c:C.yel,lh:1.18,label:'Mũ bảo hiểm — tiêu đề',min:.6});
-  tbpBlock(ctx,{text:T.mB,x:564,y:982,w:298,h:52,size:12,wt:500,wb:800,c:'#fff',hc:C.yel,lh:1.35,label:'Mũ bảo hiểm — nội dung',min:.65});
-  tbpBlock(ctx,{items:lines(T.mS),x:564,y:1072,w:152,h:58,size:19,wt:800,it:1,c:'#fff',lh:1.18,va:'b',label:'Mũ bảo hiểm — khẩu hiệu',min:.55});
-  tbpImgDraw(ctx,IM.rider2,716,1026,156,114,'bottom');
-  /* dòng đề nghị + chân trang */
-  tbpBlock(ctx,{text:T.note,x:22,y:1150,w:856,h:22,size:11.5,wt:800,c:C.navy,al:'c',va:'m',base:.92,label:'Dòng đề nghị',min:.6});
-  const gf=ctx.createLinearGradient(0,1180,900,1273); gf.addColorStop(0,'#0a2552'); gf.addColorStop(1,C.navy2); ctx.fillStyle=gf; ctx.fillRect(0,1180,900,93);
-  ctx.save(); ctx.globalAlpha=.18; ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(552,1180); ctx.lineTo(522,1273); ctx.stroke(); ctx.restore();
-  tbpCard(ctx,22,1192,68,68,11,'#fff'); tbpImgDraw(ctx,IM.logo,26,1196,60,60,'contain');
-  tbpBlock(ctx,{text:T.cty1,x:102,y:1198,w:410,h:16,size:11.5,wt:700,c:'#fff',label:'Chân trang — tên công ty',min:.6});
-  tbpBlock(ctx,{text:T.cty2,x:102,y:1215,w:410,h:28,size:23,wt:900,c:'#fff',label:'Chân trang — tên công ty',min:.6});
-  tbpBlock(ctx,{text:T.fSlogan,x:102,y:1244,w:410,h:16,size:11,wt:600,it:1,c:'#c9d8f5',label:'Chân trang — khẩu hiệu',min:.6});
-  tbpBlock(ctx,{items:lines(T.fRight),x:548,y:1190,w:330,h:74,size:15,wt:800,it:1,c:'#fff',lh:1.2,al:'r',va:'m',label:'Chân trang — câu bên phải',min:.55});
+  const gm=ctx.createLinearGradient(544,bY,878,bY+bH); gm.addColorStop(0,'#0a2552'); gm.addColorStop(1,C.navy2);
+  tbpCard(ctx,544,bY,334,bH,12,gm,null,1);
+  const mb=String(T.mB||'').trim();
+  tbpBlock(ctx,{items:lines(T.mT),x:562,y:bY+12,w:300,h:48,size:17,wt:800,c:C.yel,lh:1.18,label:'Mũ bảo hiểm — tiêu đề',min:.6});
+  if(mb) tbpBlock(ctx,{text:T.mB,x:562,y:bY+62,w:150,h:40,size:11,wt:500,wb:800,c:'#fff',hc:C.yel,lh:1.3,label:'Mũ bảo hiểm — nội dung',min:.6});
+  tbpBlock(ctx,{items:lines(T.mS),x:562,y:bY+bH-58,w:150,h:48,size:19,wt:800,it:1,c:'#fff',lh:1.15,va:'b',label:'Mũ bảo hiểm — khẩu hiệu',min:.55});
+  tbpImgDraw(ctx,IM.rider2,712,bY+bH-92,160,92,'bottom');
+  /* dòng đề nghị (nếu có) + chân trang */
+  if(hasNote) tbpBlock(ctx,{text:T.note,x:22,y:bY+bH+2,w:856,h:20,size:11.5,wt:800,c:C.navy,al:'c',va:'m',base:.92,label:'Dòng đề nghị',min:.6});
+  const fy=1150, fh=TBP_H-fy;
+  const gf=ctx.createLinearGradient(0,fy,900,TBP_H); gf.addColorStop(0,'#0a2552'); gf.addColorStop(1,C.navy2); ctx.fillStyle=gf; ctx.fillRect(0,fy,900,fh);
+  ctx.save(); ctx.globalAlpha=.18; ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(560,fy); ctx.lineTo(522,TBP_H); ctx.stroke(); ctx.restore();
+  tbpCard(ctx,22,fy+20,82,82,12,'#fff'); tbpImgDraw(ctx,IM.logo,26,fy+24,74,74,'contain');
+  tbpBlock(ctx,{text:T.cty1,x:118,y:fy+26,w:410,h:18,size:12.5,wt:700,c:'#fff',label:'Chân trang — tên công ty',min:.6});
+  tbpBlock(ctx,{text:T.cty2,x:118,y:fy+45,w:410,h:32,size:26,wt:900,c:'#fff',label:'Chân trang — tên công ty',min:.6});
+  tbpBlock(ctx,{text:T.fSlogan,x:118,y:fy+80,w:410,h:18,size:12,wt:600,it:1,c:'#c9d8f5',label:'Chân trang — khẩu hiệu',min:.6});
+  tbpBlock(ctx,{items:lines(T.fRight),x:548,y:fy+16,w:330,h:fh-32,size:16,wt:800,it:1,c:'#fff',lh:1.2,al:'r',va:'m',label:'Chân trang — câu bên phải',min:.55});
   TBP_WARN=[...new Set(TBP_WARN)];
   return TBP_WARN;
 }
